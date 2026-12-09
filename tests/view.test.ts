@@ -59,6 +59,11 @@ describe('player\'s turn', () => {
         expect(view(state).message).toBe('Your score is 9. Make your move: hit or stand?')
         expect(labels(state)).toEqual(['Hit', 'Stand'])
     })
+
+    test('a soft score shows both totals', () => {
+        const state = run(dealt({ player: ['ACE', '2'], dealer: '9', next: ['3'] }), { type: 'hit' })
+        expect(view(state).message).toBe('Your score is 6 / 16. Make your move: hit or stand?')
+    })
 })
 
 describe('automatic phases have no buttons', () => {
@@ -86,11 +91,15 @@ describe('automatic phases have no buttons', () => {
 })
 
 describe('result', () => {
-    test('a win, with Start new hand and no pot', () => {
+    test('a win, with Start new hand, the rebets and no pot', () => {
         const state = playOut(run(dealt({ player: ['10', '9'], dealer: '6', next: ['10', '2'] }), { type: 'stand' }))
         expect(view(state)).toEqual({
             message: 'You have been awarded $40, congratulations!',
-            actions: [{ label: 'Start new hand', event: { type: 'startHand' } }],
+            actions: [
+                { label: 'Start new hand', event: { type: 'startHand' } },
+                { label: 'Rebet $20', event: { type: 'startHand', rebet: 1 } },
+                { label: 'Rebet ×2 $40', event: { type: 'startHand', rebet: 2 } },
+            ],
             pot: null,
         })
     })

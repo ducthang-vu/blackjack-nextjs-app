@@ -19,7 +19,7 @@ const message = () => document.querySelector('.message')!.textContent
 const buttons = () => Array.from(document.querySelectorAll('.action-bar button')) as HTMLButtonElement[]
 const labels = () => buttons().map(b => b.firstChild!.textContent)
 const waiting = () => document.querySelector('.buttons')!.classList.contains('buttons--waiting')
-const phase = (store: Store) => store.getState().game.current_hand.phase
+const phase = (store: Store) => store.getState().game.round.phase
 const advance = (ms: number) => act(() => { jest.advanceTimersByTime(ms) })
 const key = (k: string, init: KeyboardEventInit = {}, target: Window | Element = window) =>
     act(() => { fireEvent.keyDown(target, { key: k, ...init }) })
@@ -60,11 +60,11 @@ test('keys are ignored while dealing, with a modifier, on repeat, while typing, 
     key('Enter', {}, buttons()[0]) // the button's own click handles Enter
     key('x') // no such action
     key('1') // bets aren't on offer mid-hand
-    expect(store.getState().game.current_hand.player).toHaveLength(2)
+    expect(store.getState().game.round.hands[0].cards).toHaveLength(2)
     expect(phase(store)).toBe(GamePhases.FirstUserAction)
 
     key('h')
-    expect(store.getState().game.current_hand.player).toHaveLength(3) // 18
+    expect(store.getState().game.round.hands[0].cards).toHaveLength(3) // 18
 })
 
 test('Stand by key, the dealer plays by itself, and Enter starts the next hand', () => {
@@ -81,6 +81,28 @@ test('Stand by key, the dealer plays by itself, and Enter starts the next hand',
     key('Enter')
     expect(phase(store)).toBe(GamePhases.BettinStage)
     expect(message()).toBe('tester, make your bet')
+})
+
+test('after a hand, B rebets the same bet with a chip sound, and the button does the same for ×2', () => {
+    const store = dealt()
+    advance(1100)
+    key('r') // surrender: $10 back, 990
+    expect(phase(store)).toBe(GamePhases.GameEnded)
+    expect(labels()).toEqual(['Start new hand', 'Rebet $20', 'Rebet ×2 $40'])
+    ;(playSound as jest.Mock).mockClear()
+    key('b')
+    expect(phase(store)).toBe(GamePhases.InitialDraw)
+    expect(store.getState().game.credits).toBe(970)
+    expect(playSound).toHaveBeenCalledWith('chip')
+})
+
+test('Rebet ×2 by its button', () => {
+    const store = dealt()
+    advance(1100)
+    key('r')
+    fireEvent.click(screen.getByRole('button', { name: /Rebet ×2/ }))
+    expect(store.getState().game.round.bet).toBe(40)
+    expect(store.getState().game.credits).toBe(950)
 })
 
 test('clicking a move sends it to the game', () => {

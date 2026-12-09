@@ -33,7 +33,24 @@ function getScore(cards:cardInterface[]) {
     else return value
 }
 
-function evaluateResult(playerScore:string|number, bankerScore:string|number) {
+/** A soft hand counts an ace as 11 and could still count it as 1 without busting. */
+function isSoft(cards:cardInterface[]):boolean {
+    const hard = cards.reduce((sum, card) => sum + (getBasicValue(card.value) === 11 ? 1 : getBasicValue(card.value)), 0)
+    return cards.some(card => getBasicValue(card.value) === 11) && hard + 10 <= 21
+}
+
+/**
+ * A score as shown to the player: both totals for a soft hand below 21
+ * (e.g. "7 / 17" for an ace and a 6), otherwise the score itself.
+ */
+function scoreLabel(cards:cardInterface[], score:string|number|null):string|number|null {
+    if (typeof score === 'number' && score < 21 && isSoft(cards)) return `${score - 10} / ${score}`
+    return score
+}
+
+function evaluateResult(playerScore:string|number|null, bankerScore:string|number|null) {
+    // A busted hand loses, even if the dealer busts too.
+    if (playerScore === 'busted') return 'banker'
     if (playerScore === bankerScore) {
         return 'tie'
     }
@@ -61,4 +78,4 @@ const makeCards = (...args:string[]) => {
 }
 
 
-export { getBasicValue, cardsSum, getScore, evaluateResult, makeCard, makeCards }
+export { getBasicValue, cardsSum, getScore, isSoft, scoreLabel, evaluateResult, makeCard, makeCards }

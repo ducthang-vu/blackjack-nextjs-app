@@ -10,6 +10,7 @@ test('Tests banker win', () => {
     expect(evaluateResult(21, 'blackjack')).toBe('banker')
     expect(evaluateResult('busted', 2 )).toBe('banker')
     expect(evaluateResult(15, 16 )).toBe('banker')
+    expect(evaluateResult('busted', 'busted')).toBe('banker') // a bust loses even if the dealer busts
 })
 
 test('Tests tie', () => {

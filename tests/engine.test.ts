@@ -10,7 +10,7 @@ import { shoeOf, run, atBetting, dealt, values } from './helpers'
 const { PreGame, BettinStage, InitialDraw, FirstUserAction, UserAction,
         BankerAction, Endgame, GameEnded } = GamePhases
 
-const phase = (state: GameState) => state.current_hand.phase
+const phase = (state: GameState) => state.round.phase
 
 /** Plays the dealer's turn and the end of the hand, as the timer would. */
 const playOut = (state: GameState) => {
@@ -24,7 +24,7 @@ describe('the machine', () => {
         expect(acceptedEvents(PreGame)).toEqual(['newGame', 'startHand'])
         expect(acceptedEvents(BettinStage)).toEqual(['newGame', 'bet'])
         expect(acceptedEvents(InitialDraw)).toEqual(['deal'])
-        expect(acceptedEvents(FirstUserAction)).toEqual(['hit', 'stand', 'doubleDown', 'surrender'])
+        expect(acceptedEvents(FirstUserAction)).toEqual(['hit', 'stand', 'doubleDown', 'split', 'surrender'])
         expect(acceptedEvents(UserAction)).toEqual(['hit', 'stand'])
         expect(acceptedEvents(BankerAction)).toEqual(['dealerDraw'])
         expect(acceptedEvents(Endgame)).toEqual(['endHand'])
@@ -80,13 +80,13 @@ describe('shoe', () => {
 
     test('the deal burns one card, then gives player, dealer, player; draws come off the top', () => {
         let state = dealt({ player: ['KING', '7'], dealer: '5' })
-        expect(values(state.current_hand.player)).toEqual(['KING', '7'])
-        expect(values(state.current_hand.banker)).toEqual(['5'])
+        expect(values(state.round.hands[0].cards)).toEqual(['KING', '7'])
+        expect(values(state.round.banker)).toEqual(['5'])
 
         state = dealt({ player: ['2', '3'], dealer: '5', next: ['4', '6', '10', '8'] })
         state = run(state, { type: 'hit' }, { type: 'hit' }, { type: 'stand' }, { type: 'dealerDraw' }, { type: 'dealerDraw' })
-        expect(values(state.current_hand.player)).toEqual(['2', '3', '4', '6'])
-        expect(values(state.current_hand.banker)).toEqual(['5', '10', '8'])
+        expect(values(state.round.hands[0].cards)).toEqual(['2', '3', '4', '6'])
+        expect(values(state.round.banker)).toEqual(['5', '10', '8'])
     })
 })
 
@@ -94,7 +94,7 @@ describe('betting', () => {
     test('a bet is placed and charged in one step', () => {
         const state = transition(atBetting(1000), { type: 'bet', amount: 20 })
         expect(phase(state)).toBe(InitialDraw)
-        expect(state.current_hand.ammountBet).toBe(20)
+        expect(state.round.bet).toBe(20)
         expect(state.credits).toBe(980)
     })
 
@@ -154,8 +154,8 @@ describe('player\'s turn', () => {
 
         const doubled = run(dealt({ player: ['5', '6'], dealer: '4', next: ['2', '3'], credits: 40 }),
             { type: 'doubleDown' }, { type: 'doubleDown' })
-        expect(doubled.current_hand.player).toHaveLength(3)
-        expect(doubled.current_hand.ammountBet).toBe(40)
+        expect(doubled.round.hands[0].cards).toHaveLength(3)
+        expect(doubled.round.hands[0].stake).toBe(40)
         expect(doubled.credits).toBe(0)
         expect(phase(doubled)).toBe(BankerAction)
     })
@@ -165,27 +165,27 @@ describe('Double Down against a dealer blackjack (international rule)', () => {
     test('only the original bet is lost: the double comes back', () => {
         // You 5+6 → double, draw 10 → 21; dealer 10 draws an ace → blackjack.
         const doubled = run(dealt({ player: ['5', '6'], dealer: '10', next: ['10', 'ACE'] }), { type: 'doubleDown' })
-        expect(doubled.current_hand.doubled).toBe(true)
+        expect(doubled.round.hands[0].doubled).toBe(true)
         expect(doubled.credits).toBe(960)
         const ended = playOut(doubled)
-        expect(ended.current_hand.bankerScore).toBe('blackjack')
-        expect(ended.current_hand.winner).toBe('banker')
-        expect(ended.current_hand.payout).toBe(20)
+        expect(ended.round.bankerScore).toBe('blackjack')
+        expect(ended.round.hands[0].winner).toBe('banker')
+        expect(ended.round.payout).toBe(20)
         expect(ended.credits).toBe(980) // down $20, the original bet
     })
 
     test('a doubled hand losing to another dealer hand loses the whole double', () => {
         // You 5+5 → double, draw 9 → 19; dealer 10 draws a 10 → 20.
         const ended = playOut(run(dealt({ player: ['5', '5'], dealer: '10', next: ['9', '10'] }), { type: 'doubleDown' }))
-        expect(ended.current_hand.winner).toBe('banker')
-        expect(ended.current_hand.payout).toBe(0)
+        expect(ended.round.hands[0].winner).toBe('banker')
+        expect(ended.round.payout).toBe(0)
         expect(ended.credits).toBe(960)
     })
 
     test('without a double, a dealer blackjack takes the bet as before', () => {
         const ended = playOut(run(dealt({ player: ['10', '9'], dealer: '10', next: ['ACE'] }), { type: 'stand' }))
-        expect(ended.current_hand.doubled).toBe(false)
-        expect(ended.current_hand.payout).toBe(0)
+        expect(ended.round.hands[0].doubled).toBe(false)
+        expect(ended.round.payout).toBe(0)
         expect(ended.credits).toBe(980)
     })
 })
@@ -195,7 +195,7 @@ describe('dealer', () => {
         const hard = run(dealt({ player: ['10', '9'], dealer: '10', next: ['7'] }), { type: 'stand' }, { type: 'dealerDraw' })
         expect(phase(hard)).toBe(Endgame)
         const soft = run(dealt({ player: ['10', '9'], dealer: 'ACE', next: ['6'] }), { type: 'stand' }, { type: 'dealerDraw' })
-        expect(soft.current_hand.bankerScore).toBe(17)
+        expect(soft.round.bankerScore).toBe(17)
         expect(phase(soft)).toBe(Endgame)
     })
 
@@ -208,53 +208,53 @@ describe('dealer', () => {
 describe('settlement: every way a hand ends pays once, in the same step', () => {
     test('win pays even money', () => {
         const state = playOut(run(dealt({ player: ['10', '9'], dealer: '6', next: ['10', '2'] }), { type: 'stand' }))
-        expect(state.current_hand.winner).toBe('player')
-        expect(state.current_hand.payout).toBe(40)
+        expect(state.round.hands[0].winner).toBe('player')
+        expect(state.round.payout).toBe(40)
         expect(state.credits).toBe(1020)
     })
 
     test('a doubled win pays on the doubled bet', () => {
         const state = playOut(run(dealt({ player: ['5', '6'], dealer: '6', next: ['9', '10', '2'] }), { type: 'doubleDown' }))
-        expect(state.current_hand.payout).toBe(80)
+        expect(state.round.payout).toBe(80)
         expect(state.credits).toBe(1040)
     })
 
     test('blackjack pays 3:2', () => {
         const state = playOut(dealt({ player: ['ACE', 'KING'], dealer: '6' }))
-        expect(state.current_hand.payout).toBe(50)
+        expect(state.round.payout).toBe(50)
         expect(state.credits).toBe(1030)
     })
 
     test('blackjack against a dealer blackjack is a tie', () => {
         const state = playOut(dealt({ player: ['ACE', 'KING'], dealer: '10', next: ['ACE'] }))
-        expect(state.current_hand.winner).toBe('tie')
+        expect(state.round.hands[0].winner).toBe('tie')
         expect(state.credits).toBe(1000)
     })
 
     test('a tie returns the bet', () => {
         const state = playOut(run(dealt({ player: ['10', '8'], dealer: '6', next: ['2', '10'] }), { type: 'stand' }))
-        expect(state.current_hand.winner).toBe('tie')
+        expect(state.round.hands[0].winner).toBe('tie')
         expect(state.credits).toBe(1000)
     })
 
     test('a loss pays nothing', () => {
         const state = playOut(run(dealt({ player: ['10', '7'], dealer: '6', next: ['2', '10'] }), { type: 'stand' }))
-        expect(state.current_hand.winner).toBe('banker')
-        expect(state.current_hand.payout).toBe(0)
+        expect(state.round.hands[0].winner).toBe('banker')
+        expect(state.round.payout).toBe(0)
         expect(state.credits).toBe(980)
     })
 
     test('a bust ends the hand at once, with nothing paid', () => {
         const state = run(dealt({ player: ['KING', '6'], dealer: '10', next: ['9'] }), { type: 'hit' })
-        expect(state.current_hand.payout).toBe(0)
-        expect(state.current_hand.banker).toHaveLength(1)
+        expect(state.round.payout).toBe(0)
+        expect(state.round.banker).toHaveLength(1)
         expect(state.credits).toBe(980)
     })
 
     test('a surrender returns half the bet', () => {
         const state = run(dealt({ player: ['10', '6'], dealer: '10' }), { type: 'surrender' })
-        expect(state.current_hand.surrendered).toBe(true)
-        expect(state.current_hand.payout).toBe(10)
+        expect(state.round.surrendered).toBe(true)
+        expect(state.round.payout).toBe(10)
         expect(state.credits).toBe(990)
     })
 
@@ -262,7 +262,7 @@ describe('settlement: every way a hand ends pays once, in the same step', () => 
         const beforeEnd = run(dealt({ player: ['10', '9'], dealer: '6', next: ['10', '2'] }),
             { type: 'stand' }, { type: 'dealerDraw' }, { type: 'dealerDraw' })
         expect(phase(beforeEnd)).toBe(Endgame)
-        expect(beforeEnd.current_hand.payout).toBeNull()
+        expect(beforeEnd.round.payout).toBeNull()
         expect(beforeEnd.credits).toBe(980)
 
         const ended = transition(beforeEnd, { type: 'endHand' })
@@ -288,7 +288,7 @@ test('a whole game: three hands from one shoe', () => {
     expect(state.credits).toBe(1000)
 
     state = playOut(run(state, { type: 'startHand' }, { type: 'bet', amount: 20 }, { type: 'deal' }))
-    expect(state.current_hand.playerScore).toBe('blackjack')
+    expect(state.round.hands[0].score).toBe('blackjack')
     expect(state.credits).toBe(1030)
 })
 
