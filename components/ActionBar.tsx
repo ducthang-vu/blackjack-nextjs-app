@@ -17,13 +17,17 @@ interface ActionBarProps {
     disabled: boolean,
     /** While cards are still being dealt: buttons keep their place but are hidden and can't be used. */
     waiting?: boolean,
+    /** The suggested move, once asked for; null while it isn't shown. */
+    hint?: string | null,
+    /** Shows the suggested move; the Hint button is offered only when this is given. */
+    onHint?: () => void,
 }
 
 const money = (amount: number): string =>
     `$${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 
 /** The player's side of the game: who's playing, their money, the message and the available moves. */
-const ActionBar = ({ username, credits, pot, message, buttons, disabled, waiting = false }: ActionBarProps): React.JSX.Element => (
+const ActionBar = ({ username, credits, pot, message, buttons, disabled, waiting = false, hint = null, onHint }: ActionBarProps): React.JSX.Element => (
     <section className="panel action-bar" aria-label="Your moves">
         <dl className="stats">
             <div className="stat">
@@ -39,7 +43,15 @@ const ActionBar = ({ username, credits, pot, message, buttons, disabled, waiting
                 <dd>{pot === null ? '–' : money(pot)}</dd>
             </div>
         </dl>
-        <p className="message" aria-live="polite">{message}</p>
+        <div className="message-row">
+            <p className="message" aria-live="polite">{message}</p>
+            {onHint && !waiting && !hint &&
+                <button type="button" className="hint-button" onClick={onHint} aria-keyshortcuts="?">
+                    Hint<kbd className="key" aria-hidden="true">?</kbd>
+                </button>
+            }
+        </div>
+        {hint && !waiting && <p className="hint" role="status">Basic strategy: <strong>{hint}</strong></p>}
         {buttons.length > 0 &&
             <div className={`buttons${waiting ? ' buttons--waiting' : ''}`} aria-hidden={waiting || undefined}>
                 {buttons.map(({ label, onClick, shortcut }) =>
@@ -85,9 +97,41 @@ const ActionBar = ({ username, credits, pot, message, buttons, disabled, waiting
                 overflow-wrap: anywhere;
             }
 
+            .message-row {
+                display: flex;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: var(--space-3);
+            }
+
             .message {
                 font-size: 18px;
                 font-weight: 600;
+            }
+
+            .hint-button {
+                flex: none;
+                border: none;
+                background: none;
+                padding: 0;
+                color: var(--accent);
+                font: inherit;
+                font-size: 14px;
+                font-weight: 600;
+                cursor: pointer;
+            }
+
+            .hint-button:hover {
+                text-decoration: underline;
+            }
+
+            .hint {
+                margin: 0;
+                color: var(--text-muted);
+            }
+
+            .hint strong {
+                color: var(--text);
             }
 
             .buttons {

@@ -16,7 +16,7 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers())
 
 const message = () => document.querySelector('.message')!.textContent
-const buttons = () => Array.from(document.querySelectorAll('.action-bar button')) as HTMLButtonElement[]
+const buttons = () => Array.from(document.querySelectorAll('.action-bar .buttons button')) as HTMLButtonElement[]
 const labels = () => buttons().map(b => b.firstChild!.textContent)
 const waiting = () => document.querySelector('.buttons')!.classList.contains('buttons--waiting')
 const phase = (store: Store) => store.getState().game.round.phase
@@ -130,4 +130,45 @@ test('leaving the screen stops the shortcuts and the automatic steps', () => {
     advance(5000)
     key('2')
     expect(phase(store)).toBe(GamePhases.InitialDraw) // not dealt while away
+})
+
+test('Hint shows the basic-strategy move for the decision it was asked for', () => {
+    dealt() // 16 v 9: surrender
+    advance(1100)
+    const hint = () => screen.queryByRole('status')?.textContent
+    expect(hint()).toBeUndefined()
+    fireEvent.click(screen.getByRole('button', { name: /Hint/ }))
+    expect(hint()).toBe('Basic strategy: Surrender')
+    key('h') // 16 + 2 = 18: the hint was for the last decision
+    advance(1100)
+    expect(hint()).toBeUndefined()
+    key('?')
+    expect(hint()).toBe('Basic strategy: Stand')
+})
+
+test('? does nothing when there is no move to suggest', () => {
+    const store = bettingStore(1000)
+    renderWithStore(<GameScreen username="tester" />, store)
+    key('?')
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Hint/ })).toBeNull()
+})
+
+test('session stats update once the cards are face up, and can be reset', () => {
+    const store = dealt()
+    advance(1100)
+    const stat = (label: string) => screen.getByText(label).nextElementSibling!.textContent
+    expect(stat('Hands')).toBe('0')
+    expect(stat('Win rate')).toBe('–')
+    key('h') // 18
+    advance(1100)
+    key('h') // + 10: bust, settled at once, but the card is still turning over
+    expect(store.getState().game.stats.hands).toBe(1)
+    expect(stat('Hands')).toBe('0')
+    advance(1100)
+    expect(stat('Hands')).toBe('1')
+    expect(stat('Losses')).toBe('1')
+    expect(stat('Net')).toBe('−$20')
+    fireEvent.click(screen.getByRole('button', { name: 'Reset stats' }))
+    expect(stat('Hands')).toBe('0')
 })

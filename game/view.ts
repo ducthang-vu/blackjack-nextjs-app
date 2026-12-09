@@ -7,6 +7,7 @@ import { GamePhases } from './phases'
 import { GameState, GameEvent, PlayerHand, Rebet, canTransition, canStartHand, isSplit, activeHand, rebetAmount } from './engine'
 import { BET_OPTIONS, STARTING_CREDITS } from '../utils/betting'
 import { scoreLabel } from '../utils/functions'
+import { Move, recommendedMove } from './strategy'
 
 /** A button: its label and the event it sends. */
 interface GameAction {
@@ -19,6 +20,8 @@ interface GameView {
     actions: GameAction[],
     /** The credits on the table, or null when there's no hand in play. */
     pot: number | null,
+    /** The basic-strategy move for the hand being played; null when it isn't the player's turn. */
+    hint: Move | null,
 }
 
 const { PreGame, BettinStage, InitialDraw, FirstUserAction, UserAction,
@@ -119,6 +122,7 @@ function gameView(state: GameState, username: string): GameView {
         message: message(state, username, actions),
         actions,
         pot: handInPlay ? potOf(state) : null,
+        hint: recommendedMove(state),
     }
 }
 
