@@ -14,8 +14,8 @@ test('every card in a deck has an image in public/', () => {
 })
 
 test('image paths use the card API code', () => {
-    expect(cardImagePath('KH')).toBe('/cards/KH.png')
-    expect(cardImagePath('0S')).toBe('/cards/0S.png')
+    expect(cardImagePath('KH')).toBe('/cards/KH.webp')
+    expect(cardImagePath('0S')).toBe('/cards/0S.webp')
 })
 
 test('labels read naturally', () => {

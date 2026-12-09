@@ -26,10 +26,10 @@ describe('newDeckDraw', () => {
         const { cards } = await newDeckDraw({ deckCount: 1, count: 52 })
         const byCode = Object.fromEntries(cards.map(card => [card.code, card]))
 
-        expect(byCode['KH']).toEqual({ code: 'KH', value: 'KING', suit: 'HEARTS', image: '/cards/KH.png' })
-        expect(byCode['0S']).toEqual({ code: '0S', value: '10', suit: 'SPADES', image: '/cards/0S.png' })
-        expect(byCode['AD']).toEqual({ code: 'AD', value: 'ACE', suit: 'DIAMONDS', image: '/cards/AD.png' })
-        expect(byCode['7C']).toEqual({ code: '7C', value: '7', suit: 'CLUBS', image: '/cards/7C.png' })
+        expect(byCode['KH']).toEqual({ code: 'KH', value: 'KING', suit: 'HEARTS', image: '/cards/KH.webp' })
+        expect(byCode['0S']).toEqual({ code: '0S', value: '10', suit: 'SPADES', image: '/cards/0S.webp' })
+        expect(byCode['AD']).toEqual({ code: 'AD', value: 'ACE', suit: 'DIAMONDS', image: '/cards/AD.webp' })
+        expect(byCode['7C']).toEqual({ code: '7C', value: '7', suit: 'CLUBS', image: '/cards/7C.webp' })
     })
 
     test('asking for more cards than the shoe holds fails like the card API', async () => {

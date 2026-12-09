@@ -54,7 +54,7 @@ describe('preloadCardImages', () => {
         window.Image = class { decoding = ''; set src(value: string) { created.push(value) } } as unknown as typeof Image
         preloadCardImages(['KH', '0S'])
         preloadCardImages(['AD'])
-        expect(created).toEqual(['/cards/KH.png', '/cards/0S.png'])
+        expect(created).toEqual(['/cards/KH.webp', '/cards/0S.webp'])
         window.Image = RealImage
     })
 })

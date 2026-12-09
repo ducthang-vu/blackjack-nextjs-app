@@ -17,8 +17,9 @@ export default function Info() {
                     <a href="/cards/LICENSE-LGPL-3.0.txt">GNU LGPL v3.0</a>
                     {' '}(which builds on the{' '}
                     <a href="/cards/LICENSE-GPL-3.0.txt">GNU GPL v3.0</a>).
-                    The images are unmodified, via the{' '}
-                    <a href="https://github.com/crobertsbmw/deckofcards">deckofcards</a> project.
+                    The images come from the{' '}
+                    <a href="https://github.com/crobertsbmw/deckofcards">deckofcards</a> project,
+                    converted from PNG to lossless WebP (the pixels are unchanged).
                     Their source files (SVG) are available{' '}
                     <a href="https://github.com/ducthang-vu/blackjack-nextjs-app/tree/dev/assets/cards-svg">here</a>.
                     This license covers the card images only, not the rest of the application.
