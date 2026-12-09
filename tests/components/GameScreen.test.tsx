@@ -83,6 +83,28 @@ test('Stand by key, the dealer plays by itself, and Enter starts the next hand',
     expect(message()).toBe('tester, make your bet')
 })
 
+test('after a hand, B rebets the same bet with a chip sound, and the button does the same for ×2', () => {
+    const store = dealt()
+    advance(1100)
+    key('r') // surrender: $10 back, 990
+    expect(phase(store)).toBe(GamePhases.GameEnded)
+    expect(labels()).toEqual(['Start new hand', 'Rebet $20', 'Rebet ×2 $40'])
+    ;(playSound as jest.Mock).mockClear()
+    key('b')
+    expect(phase(store)).toBe(GamePhases.InitialDraw)
+    expect(store.getState().game.credits).toBe(970)
+    expect(playSound).toHaveBeenCalledWith('chip')
+})
+
+test('Rebet ×2 by its button', () => {
+    const store = dealt()
+    advance(1100)
+    key('r')
+    fireEvent.click(screen.getByRole('button', { name: /Rebet ×2/ }))
+    expect(store.getState().game.round.bet).toBe(40)
+    expect(store.getState().game.credits).toBe(950)
+})
+
 test('clicking a move sends it to the game', () => {
     const store = dealt()
     advance(1100)

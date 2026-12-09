@@ -5,7 +5,7 @@
 import type { AppDispatch, RootState } from '../store'
 import type { card as cardInterface } from '../../utils/interfaces'
 import { newDeckDraw } from '../../services/deckService'
-import { GameEvent, SHOE_DECKS, SHOE_SIZE, canStartHand, needsNewShoe, automaticEvent } from '../../game/engine'
+import { GameEvent, Rebet, SHOE_DECKS, SHOE_SIZE, canStartHand, needsNewShoe, automaticEvent, rebetAmount } from '../../game/engine'
 import { gameEvent, requestStarted, requestFinished } from '../slices/gameSlice'
 
 type Thunk<R = void> = (dispatch: AppDispatch, getState: () => RootState) => R
@@ -19,18 +19,22 @@ const fetchShoe = async (): Promise<cardInterface[]> => {
     return data.cards
 }
 
-/** Starts a hand, fetching a new shoe first when the current one is low. */
-const startHand = (): Thunk<Promise<void>> => async (dispatch, getState) => {
+/**
+ * Starts a hand, fetching a new shoe first when the current one is low.
+ * With `rebet`, the last bet (or twice it) is placed at once.
+ */
+const startHand = (rebet?: Rebet): Thunk<Promise<void>> => async (dispatch, getState) => {
     const { game } = getState()
     if (game.pending || !canStartHand(game)) return
+    if (rebet && rebetAmount(game, rebet) === null) return
     if (!needsNewShoe(game)) {
-        dispatch(gameEvent({ type: 'startHand' }))
+        dispatch(gameEvent({ type: 'startHand', rebet }))
         return
     }
     dispatch(requestStarted())
     try {
         const shoe = await fetchShoe()
-        dispatch(gameEvent({ type: 'startHand', shoe }))
+        dispatch(gameEvent({ type: 'startHand', shoe, rebet }))
     } finally {
         dispatch(requestFinished())
     }

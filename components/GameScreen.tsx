@@ -48,8 +48,8 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
 
     // Each action sends its event to the game; starting a hand may first fetch a shoe.
     const run = ({ event }: GameAction) => {
-        if (event.type === 'bet') playSound('chip')
-        dispatch(event.type === 'startHand' ? startHand() : play(event))
+        if (event.type === 'bet' || (event.type === 'startHand' && event.rebet)) playSound('chip')
+        dispatch(event.type === 'startHand' ? startHand(event.rebet) : play(event))
     }
 
     // Keyboard shortcuts for the actions on offer (see utils/shortcuts.ts).

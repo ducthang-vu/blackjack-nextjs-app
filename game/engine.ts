@@ -27,6 +27,9 @@ const RESHUFFLE_THRESHOLD = 40
 
 type Score = string | number | null
 
+/** Rebet the last bet (1) or twice it (2). */
+type Rebet = 1 | 2
+
 /** One of the player's hands: the only one, or one of the two after a split. */
 interface PlayerHand {
     cards: cardInterface[],
@@ -65,8 +68,11 @@ interface GameState {
 type GameEvent =
     /** A new game: credit reset, no hand in play. */
     | { type: 'newGame', credits: number }
-    /** Start a hand; `shoe` (shuffled, unburned) replaces a low shoe. */
-    | { type: 'startHand', shoe?: cardInterface[] }
+    /**
+     * Start a hand; `shoe` (shuffled, unburned) replaces a low shoe. With
+     * `rebet`, the last round's bet (1) or twice it (2) is placed at once.
+     */
+    | { type: 'startHand', shoe?: cardInterface[], rebet?: Rebet }
     | { type: 'bet', amount: number }
     | { type: 'deal' }
     | { type: 'hit' }
@@ -102,6 +108,12 @@ const isShoeLow = (state: GameState): boolean => state.shoe.length < RESHUFFLE_T
 /** A hand can start between hands; it needs a new shoe first if the current one is low. */
 const canStartHand = (state: GameState): boolean => 'startHand' in MACHINE[state.round.phase]
 const needsNewShoe = (state: GameState): boolean => canStartHand(state) && isShoeLow(state)
+
+/** The bet a rebet would place: the last round's bet times `rebet`, or null if there's none or it's unaffordable. */
+const rebetAmount = (state: GameState, rebet: Rebet): number | null => {
+    const amount = state.round.bet === null ? null : state.round.bet * rebet
+    return canAfford(state.credits, amount) ? amount : null
+}
 
 /** Whether the player split this round. */
 const isSplit = (round: Round): boolean => round.hands.length > 1
@@ -189,10 +201,13 @@ const newGame: Transition<'newGame'> = (state, { credits }) => {
     state.round = emptyRound(PreGame)
 }
 
-const startHand: Transition<'startHand'> = (state, { shoe }) => {
+const startHand: Transition<'startHand'> = (state, { shoe, rebet }) => {
+    const amount = rebet ? rebetAmount(state, rebet) : null
+    if (rebet && amount === null) return
     if (shoe) state.shoe = shoe.slice(BURN_CARDS)
     else if (isShoeLow(state)) return
     state.round = emptyRound(BettinStage)
+    if (amount !== null) bet(state, { type: 'bet', amount })
 }
 
 const bet: Transition<'bet'> = (state, { amount }) => {
@@ -326,7 +341,7 @@ const canTransition = (state: GameState, event: GameEvent): boolean => transitio
 
 export {
     transition, canTransition, acceptedEvents, initialGameState,
-    canStartHand, needsNewShoe, isAutomaticPhase, automaticEvent, isSplit, activeHand,
+    canStartHand, needsNewShoe, isAutomaticPhase, automaticEvent, isSplit, activeHand, rebetAmount,
     SHOE_DECKS, SHOE_SIZE, BURN_CARDS, RESHUFFLE_THRESHOLD,
 }
-export type { GameState, GameEvent, Round, PlayerHand, Score }
+export type { GameState, GameEvent, Round, PlayerHand, Score, Rebet }

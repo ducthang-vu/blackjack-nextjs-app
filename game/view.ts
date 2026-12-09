@@ -4,7 +4,7 @@
  * the engine (`canTransition`), so the rules aren't repeated here.
  */
 import { GamePhases } from './phases'
-import { GameState, GameEvent, PlayerHand, canTransition, canStartHand, isSplit, activeHand } from './engine'
+import { GameState, GameEvent, PlayerHand, Rebet, canTransition, canStartHand, isSplit, activeHand, rebetAmount } from './engine'
 import { BET_OPTIONS, STARTING_CREDITS } from '../utils/betting'
 import { scoreLabel } from '../utils/functions'
 
@@ -36,9 +36,16 @@ const CANDIDATES: GameAction[] = [
 const START_HAND: GameAction = { label: 'Start new hand', event: { type: 'startHand' } }
 const START_OVER: GameAction = { label: `Start over with $${STARTING_CREDITS}`, event: { type: 'newGame', credits: STARTING_CREDITS } }
 
+/** After a hand: the same bet again, or twice it, in one click (when affordable). */
+const rebets = (state: GameState): GameAction[] => ([1, 2] as Rebet[]).flatMap(rebet => {
+    const amount = rebetAmount(state, rebet)
+    if (amount === null) return []
+    return [{ label: rebet === 1 ? `Rebet $${amount}` : `Rebet ×2 $${amount}`, event: { type: 'startHand', rebet } as GameEvent }]
+})
+
 function availableActions(state: GameState): GameAction[] {
     // Starting a hand may need a new shoe first (fetched by the store), so ask the engine directly.
-    if (canStartHand(state)) return [START_HAND]
+    if (canStartHand(state)) return [START_HAND, ...rebets(state)]
     const actions = CANDIDATES.filter(action => canTransition(state, action.event))
     // Betting with no bet affordable: offer a fresh start instead of a dead end.
     if (state.round.phase === BettinStage && !actions.length) return [START_OVER]
