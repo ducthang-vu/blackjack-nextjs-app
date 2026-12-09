@@ -52,6 +52,16 @@ test.describe('playing hands', () => {
         await expect(credit(page)).toHaveText('$1,040')
     })
 
+    test('after a Double Down, a dealer blackjack only takes the original bet', async ({ page }) => {
+        await stackShoe(page, ['2C', '5H', '0D', '6S', '0C', 'AD']) // you 11 → 21, dealer 10 → ace: blackjack
+        await signIn(page)
+        await betAndDeal(page, 20)
+        await page.getByRole('button', { name: /Double Down/ }).click()
+        await expect(credit(page)).toHaveText('$960')
+        await expect(message(page)).toHaveText('Banker has blackjack. Your double ($20) is back to you.', { timeout: 10_000 })
+        await expect(credit(page)).toHaveText('$980')
+    })
+
     test('Surrender returns half the bet', async ({ page }) => {
         await stackShoe(page, ['2C', '0H', '0D', '6S'])
         await signIn(page)

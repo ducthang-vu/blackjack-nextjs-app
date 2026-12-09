@@ -34,6 +34,8 @@ interface Hand {
     ammountBet: number | null,
     winner: string | null,
     surrendered: boolean,
+    /** The player doubled down; `ammountBet` is then twice the original bet. */
+    doubled: boolean,
     /** Credits returned to the player for this hand; null until it ends. */
     payout: number | null,
 }
@@ -68,6 +70,7 @@ const emptyHand = (phase: GamePhases): Hand => ({
     ammountBet: null,
     winner: null,
     surrendered: false,
+    doubled: false,
     payout: null,
 })
 
@@ -175,6 +178,7 @@ const doubleDown: Transition<'doubleDown'> = state => {
     if (!canAfford(state.credits, hand.ammountBet)) return
     state.credits -= hand.ammountBet
     hand.ammountBet *= 2
+    hand.doubled = true
     hand.player.push(...draw(state, 1))
     updateScores(hand)
     afterPlayerCard(state, { canContinue: false })
