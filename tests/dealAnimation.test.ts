@@ -1,4 +1,4 @@
-import { dealDelays, revealTime, scoreRevealTime, DEAL_STAGGER_MS, DEAL_SLIDE_MS, DEAL_FLIP_MS } from '../utils/dealAnimation'
+import { dealDelays, revealTime, scoreRevealTime, dealFinishTime, DEAL_STAGGER_MS, DEAL_SLIDE_MS, DEAL_FLIP_MS } from '../utils/dealAnimation'
 
 const S = DEAL_STAGGER_MS
 
@@ -39,6 +39,12 @@ test('a score shows after the last new card of its hand is face up', () => {
     expect(scoreRevealTime([0, 2 * S])).toBe(revealTime(2 * S))
     expect(scoreRevealTime([S])).toBe(revealTime(S))
     expect(scoreRevealTime([null, null])).toBeNull()
+})
+
+test('a deal is finished when its last new card, on either side, is face up', () => {
+    expect(dealFinishTime(dealDelays({ player: 0, banker: 0 }, { player: 2, banker: 1 }))).toBe(revealTime(2 * S))
+    expect(dealFinishTime(dealDelays({ player: 2, banker: 1 }, { player: 2, banker: 2 }))).toBe(revealTime(0))
+    expect(dealFinishTime(dealDelays({ player: 3, banker: 2 }, { player: 3, banker: 2 }))).toBeNull()
 })
 
 export {}

@@ -55,8 +55,13 @@ function scoreRevealTime(delays: (number | null)[]): number | null {
     return dealt.length ? revealTime(Math.max(...dealt)) : null
 }
 
+/** When every newly dealt card, on both sides, is face up; null if nothing new was dealt. */
+function dealFinishTime(delays: DealDelays): number | null {
+    return scoreRevealTime([...delays.player, ...delays.banker])
+}
+
 const range = (from: number, to: number): number[] =>
     Array.from({ length: Math.max(to - from, 0) }, (_, i) => from + i)
 
-export { dealDelays, revealTime, scoreRevealTime, DEAL_STAGGER_MS, DEAL_SLIDE_MS, DEAL_FLIP_MS }
+export { dealDelays, revealTime, scoreRevealTime, dealFinishTime, DEAL_STAGGER_MS, DEAL_SLIDE_MS, DEAL_FLIP_MS }
 export type { CardCounts, DealDelays }

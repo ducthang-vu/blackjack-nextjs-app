@@ -3,6 +3,8 @@ import React from 'react'
 interface ActionButton {
     label: string,
     onClick: () => void,
+    /** Keyboard shortcut shown on the button, e.g. "H" or "Enter". */
+    shortcut?: string | null,
 }
 
 interface ActionBarProps {
@@ -13,13 +15,15 @@ interface ActionBarProps {
     message: string,
     buttons: ActionButton[],
     disabled: boolean,
+    /** While cards are still being dealt: buttons keep their place but are hidden and can't be used. */
+    waiting?: boolean,
 }
 
 const money = (amount: number): string =>
     `$${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 
 /** The player's side of the game: who's playing, their money, the message and the available moves. */
-const ActionBar = ({ username, credits, pot, message, buttons, disabled }: ActionBarProps): React.JSX.Element => (
+const ActionBar = ({ username, credits, pot, message, buttons, disabled, waiting = false }: ActionBarProps): React.JSX.Element => (
     <section className="panel action-bar" aria-label="Your moves">
         <dl className="stats">
             <div className="stat">
@@ -37,16 +41,18 @@ const ActionBar = ({ username, credits, pot, message, buttons, disabled }: Actio
         </dl>
         <p className="message" aria-live="polite">{message}</p>
         {buttons.length > 0 &&
-            <div className="buttons">
-                {buttons.map(({ label, onClick }) =>
+            <div className={`buttons${waiting ? ' buttons--waiting' : ''}`} aria-hidden={waiting || undefined}>
+                {buttons.map(({ label, onClick, shortcut }) =>
                     <button
                         key={label}
                         type="button"
                         className={`btn${buttons.length === 1 ? ' btn-primary' : ''}`}
                         onClick={onClick}
-                        disabled={disabled}
+                        disabled={disabled || waiting}
+                        aria-keyshortcuts={shortcut ?? undefined}
                     >
                         {label}
+                        {shortcut && <kbd className="key" aria-hidden="true">{shortcut === 'Enter' ? '↵' : shortcut}</kbd>}
                     </button>
                 )}
             </div>
@@ -88,6 +94,30 @@ const ActionBar = ({ username, credits, pot, message, buttons, disabled }: Actio
                 display: flex;
                 flex-wrap: wrap;
                 gap: var(--space-2);
+            }
+
+            .buttons--waiting {
+                visibility: hidden;
+            }
+
+            /* Key hints only where there's a keyboard and a precise pointer. */
+            .key {
+                display: none;
+                margin-left: var(--space-2);
+                min-width: 18px;
+                padding: 0 4px;
+                border-radius: 4px;
+                border: 1px solid currentColor;
+                font: inherit;
+                font-size: 11px;
+                line-height: 16px;
+                opacity: 0.55;
+            }
+
+            @media (hover: hover) and (pointer: fine) {
+                .key {
+                    display: inline-block;
+                }
             }
 
             /* On a phone the bar stays at the bottom of the screen, next to the cards. */
