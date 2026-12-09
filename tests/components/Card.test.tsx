@@ -11,7 +11,7 @@ test('a card already on the table is simply shown, face up, with its picture and
     expect(card.classList.contains('shown')).toBe(true)
     expect(card.getAttribute('style')).toBeNull()
     const img = container.querySelector('img')!
-    expect(img.getAttribute('src')).toBe('/cards/KH.png')
+    expect(img.getAttribute('src')).toBe('/cards/KH.webp')
     expect(img.getAttribute('alt')).toBe('king of hearts')
 })
 
