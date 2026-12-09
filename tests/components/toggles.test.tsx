@@ -2,7 +2,7 @@
 import React from 'react'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import SoundToggle from '../../components/SoundToggle'
-import ThemeToggle from '../../components/ThemeToggle'
+import ThemeToggle, { nextTheme } from '../../components/ThemeToggle'
 import { setSoundOn } from '../../utils/sound'
 
 beforeEach(() => {
@@ -35,20 +35,29 @@ describe('SoundToggle', () => {
 })
 
 describe('ThemeToggle', () => {
-    test('shows the saved theme and applies a new choice', () => {
-        localStorage.setItem('theme', 'dark')
+    test('shows the saved theme, and each click moves to the next one and remembers it', () => {
+        localStorage.setItem('theme', 'light')
         render(<ThemeToggle />)
-        const select = screen.getByRole('combobox', { name: 'Colour theme' }) as HTMLSelectElement
-        expect(select.value).toBe('dark')
-        fireEvent.change(select, { target: { value: 'light' } })
+        const button = screen.getByRole('button', { name: 'Theme: Light' })
+        expect(button.getAttribute('title')).toBe('Theme: Light (switch to Dark)')
+        fireEvent.click(button)
+        expect(screen.getByRole('button', { name: 'Theme: Dark' })).toBeTruthy()
+        expect(document.documentElement.dataset.theme).toBe('dark')
+        expect(localStorage.getItem('theme')).toBe('dark')
+        fireEvent.click(button)
+        expect(screen.getByRole('button', { name: 'Theme: System' })).toBeTruthy()
+        expect(document.documentElement.dataset.theme).toBeUndefined()
+        expect(localStorage.getItem('theme')).toBe('system')
+        fireEvent.click(button)
         expect(document.documentElement.dataset.theme).toBe('light')
-        expect(localStorage.getItem('theme')).toBe('light')
     })
 
-    test('ignores a value that is not a theme', () => {
+    test('starts at System when nothing is saved', () => {
         render(<ThemeToggle />)
-        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'purple' } })
-        expect(document.documentElement.dataset.theme).toBeUndefined()
-        expect(localStorage.getItem('theme')).toBeNull()
+        expect(screen.getByRole('button', { name: 'Theme: System' }).getAttribute('title')).toBe('Theme: System (switch to Light)')
     })
+})
+
+test('nextTheme cycles System, Light, Dark', () => {
+    expect([nextTheme('system'), nextTheme('light'), nextTheme('dark')]).toEqual(['light', 'dark', 'system'])
 })

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, devices } from '@playwright/test'
 import { stackShoe, signIn, betAndDeal, message, cardPositions, yourCards, movesReady } from './helpers'
 
 test('cards already on the table never move when another is dealt (hands of up to four cards)', async ({ page }) => {
@@ -36,7 +36,8 @@ test('no horizontal scrolling, and the moves sit below the table', async ({ page
     await signIn(page)
     await betAndDeal(page, 20)
     const layout = await page.evaluate(() => ({
-        overflow: document.documentElement.scrollWidth > window.innerWidth,
+        // clientWidth is the screen width; innerWidth would grow with a zoomed-out page.
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         tableBottom: document.querySelector('.GameBoardComponent')!.getBoundingClientRect().bottom,
         barTop: document.querySelector('.action-bar')!.getBoundingClientRect().top,
     }))
@@ -59,5 +60,31 @@ test('on a phone the game fits the screen; on a desktop the hands are stacked', 
         expect(fit.you.left).toBeGreaterThan(fit.dealer.right) // side by side
     } else {
         expect(fit.you.top).toBeGreaterThan(fit.dealer.bottom) // dealer above you
+    }
+})
+
+test('on phones of every size, no page is wider than the screen', async ({ browser, isMobile }) => {
+    test.skip(!isMobile, 'phone widths')
+    for (const width of [320, 375, 390]) {
+        const context = await browser.newContext({ ...devices['iPhone 13'], viewport: { width, height: 700 } })
+        const page = await context.newPage()
+        for (const path of ['/', '/rules', '/info']) {
+            await page.goto(path)
+            const fit = await page.evaluate(() => ({
+                screen: document.documentElement.clientWidth,
+                page: document.documentElement.scrollWidth,
+                widest: Math.max(...Array.from(document.querySelectorAll('body *'), e => e.getBoundingClientRect().right)),
+                zoom: window.visualViewport!.scale,
+            }))
+            expect(fit, `${path} at ${width}px`).toEqual({ screen: width, page: width, widest: expect.any(Number), zoom: 1 })
+            expect(fit.widest, `${path} at ${width}px`).toBeLessThanOrEqual(width)
+        }
+        // Every header control is on screen and usable.
+        await page.goto('/rules')
+        for (const name of ['Rules', 'Info']) await expect(page.getByRole('link', { name, exact: true })).toBeInViewport({ ratio: 1 })
+        await expect(page.getByRole('link', { name: /Blackjack/ })).toBeInViewport({ ratio: 1 })
+        await expect(page.getByRole('button', { name: /Sound/ })).toBeInViewport({ ratio: 1 })
+        await expect(page.getByRole('button', { name: /Theme/ })).toBeInViewport({ ratio: 1 })
+        await context.close()
     }
 })
