@@ -23,9 +23,10 @@ const Card = ({ card, dealDelay = null }: CardProps): React.JSX.Element => {
     // Measure, before the first paint, how far the card's place is from the top
     // centre of the table, so the card can slide in from there.
     useLayoutEffect(() => {
-        if (delay === null || !ref.current) return
-        const card = ref.current.getBoundingClientRect()
-        const table = ref.current.closest('.GameBoardComponent')?.getBoundingClientRect()
+        if (delay === null) return
+        const element = ref.current! // attached: layout effects run after the DOM is in place
+        const card = element.getBoundingClientRect()
+        const table = element.closest('.GameBoardComponent')?.getBoundingClientRect()
         setFrom(table
             ? { x: table.left + table.width / 2 - (card.left + card.width / 2), y: table.top + 8 - card.top }
             : { x: 0, y: -60 })

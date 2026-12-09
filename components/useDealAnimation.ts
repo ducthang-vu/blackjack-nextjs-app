@@ -12,8 +12,8 @@ function usePrefersReducedMotion(): boolean {
         if (!query) return
         setReduced(query.matches)
         const onChange = () => setReduced(query.matches)
-        query.addEventListener?.('change', onChange)
-        return () => query.removeEventListener?.('change', onChange)
+        query.addEventListener('change', onChange)
+        return () => query.removeEventListener('change', onChange)
     }, [])
     return reduced
 }
