@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { card as cardInterface } from '../utils/interfaces'
+import { scoreLabel } from '../utils/functions'
 import { DealDelays, scoreRevealTime } from '../utils/dealAnimation'
 import Card from './Card'
 
@@ -75,7 +76,7 @@ const Hand = ({ label, cardsLabel, cards, score, delays }: {
     <div className="hand">
         <div className="hand__head">
             <h2 className="hand__label">{label}</h2>
-            <Score key={String(score)} score={score} revealAfter={scoreRevealTime(delays)} />
+            <Score key={String(score)} score={scoreLabel(cards, score)} revealAfter={scoreRevealTime(delays)} />
         </div>
         {/* Cascade, as dealt at a casino: each card on top of the previous one,
             a little lower and to the right, so every card's corner stays visible. */}

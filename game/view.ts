@@ -7,6 +7,7 @@ import { GamePhases } from './phases'
 import { GameState, GameEvent, canTransition, canStartHand } from './engine'
 import { BET_OPTIONS, STARTING_CREDITS } from '../utils/betting'
 import { isDoubleRefunded } from '../utils/payout'
+import { scoreLabel } from '../utils/functions'
 
 /** A button: its label and the event it sends. */
 interface GameAction {
@@ -71,7 +72,7 @@ function message(state: GameState, username: string, actions: GameAction[]): str
                 : `${username}, make your bet`
         case InitialDraw: return `You have posted $${hand.ammountBet}.`
         case FirstUserAction: return 'Do your move!'
-        case UserAction: return `Your score is ${hand.playerScore}. Make your move: hit or stand?`
+        case UserAction: return `Your score is ${scoreLabel(hand.player, hand.playerScore)}. Make your move: hit or stand?`
         case BankerAction: return 'Banker is drawing...!'
         case Endgame: return endgameMessage(state)
         case GameEnded: return resultMessage(state)

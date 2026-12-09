@@ -25,6 +25,14 @@ test('each hand is a labelled cascade with its score', () => {
     expect(scores).toEqual(['6', '19'])
 })
 
+test('a soft hand shows both totals', () => {
+    const { container } = render(
+        <GameBoard bankerCards={makeCards('ACE')} playerCards={makeCards('ACE', '6')} bankerScore={11} playerScore={17} delays={noDelays(2, 1)} />,
+    )
+    const scores = Array.from(container.querySelectorAll('.score')).map(s => s.textContent)
+    expect(scores).toEqual(['1 / 11', '7 / 17'])
+})
+
 test('blackjack and bust are named, and styled', () => {
     const { container } = render(
         <GameBoard bankerCards={makeCards('ACE', 'KING')} playerCards={makeCards('KING', '6', '9')} bankerScore="blackjack" playerScore="busted" delays={noDelays(3, 2)} />,
