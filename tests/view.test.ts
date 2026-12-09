@@ -107,6 +107,11 @@ describe('result', () => {
     })
 })
 
+test('a double returned after a dealer blackjack says so', () => {
+    const doubled = run(dealt({ player: ['5', '6'], dealer: '10', next: ['10', 'ACE'] }), { type: 'doubleDown' })
+    expect(view(playOut(doubled)).message).toBe('Banker has blackjack. Your double ($20) is back to you.')
+})
+
 test('every button the view offers is an event the engine accepts', () => {
     const states = [
         atBetting(1000), atBetting(5),

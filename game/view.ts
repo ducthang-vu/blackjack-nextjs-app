@@ -6,6 +6,7 @@
 import { GamePhases } from './phases'
 import { GameState, GameEvent, canTransition, canStartHand } from './engine'
 import { BET_OPTIONS, STARTING_CREDITS } from '../utils/betting'
+import { isDoubleRefunded } from '../utils/payout'
 
 /** A button: its label and the event it sends. */
 interface GameAction {
@@ -46,6 +47,7 @@ function availableActions(state: GameState): GameAction[] {
 function resultMessage(state: GameState): string {
     const { surrendered, winner, payout } = state.current_hand
     if (surrendered) return `You have surrendered! Half pot ($${payout}) is back to you. You can start a new hand!`
+    if (isDoubleRefunded(state.current_hand)) return `Banker has blackjack. Your double ($${payout}) is back to you.`
     if (winner === 'player') return `You have been awarded $${payout}, congratulations!`
     if (winner === 'tie') return `The game is a tie, you have $${payout} back!`
     return 'You lost, try again!'

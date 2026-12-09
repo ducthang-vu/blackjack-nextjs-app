@@ -14,6 +14,7 @@ export default function Rules() {
                     <li>Blackjack pays 3 to 2.</li>
                     <li>The dealer is dealt a single card at first, and draws the rest after you have played.</li>
                     <li>You can double down on a first-two-card total of 10 or 11.</li>
+                    <li>If you double down and the dealer then gets blackjack, you only lose your original bet: the double is returned.</li>
                     <li>If you surrender your hand, half of your bet is returned.</li>
                     <li>The dealer stands on all 17s, including a soft 17.</li>
                     <li>Insurance and splitting aren&apos;t available.</li>

@@ -161,6 +161,35 @@ describe('player\'s turn', () => {
     })
 })
 
+describe('Double Down against a dealer blackjack (international rule)', () => {
+    test('only the original bet is lost: the double comes back', () => {
+        // You 5+6 → double, draw 10 → 21; dealer 10 draws an ace → blackjack.
+        const doubled = run(dealt({ player: ['5', '6'], dealer: '10', next: ['10', 'ACE'] }), { type: 'doubleDown' })
+        expect(doubled.current_hand.doubled).toBe(true)
+        expect(doubled.credits).toBe(960)
+        const ended = playOut(doubled)
+        expect(ended.current_hand.bankerScore).toBe('blackjack')
+        expect(ended.current_hand.winner).toBe('banker')
+        expect(ended.current_hand.payout).toBe(20)
+        expect(ended.credits).toBe(980) // down $20, the original bet
+    })
+
+    test('a doubled hand losing to another dealer hand loses the whole double', () => {
+        // You 5+5 → double, draw 9 → 19; dealer 10 draws a 10 → 20.
+        const ended = playOut(run(dealt({ player: ['5', '5'], dealer: '10', next: ['9', '10'] }), { type: 'doubleDown' }))
+        expect(ended.current_hand.winner).toBe('banker')
+        expect(ended.current_hand.payout).toBe(0)
+        expect(ended.credits).toBe(960)
+    })
+
+    test('without a double, a dealer blackjack takes the bet as before', () => {
+        const ended = playOut(run(dealt({ player: ['10', '9'], dealer: '10', next: ['ACE'] }), { type: 'stand' }))
+        expect(ended.current_hand.doubled).toBe(false)
+        expect(ended.current_hand.payout).toBe(0)
+        expect(ended.credits).toBe(980)
+    })
+})
+
 describe('dealer', () => {
     test('stands on 17, including a soft 17', () => {
         const hard = run(dealt({ player: ['10', '9'], dealer: '10', next: ['7'] }), { type: 'stand' }, { type: 'dealerDraw' })
