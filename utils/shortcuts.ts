@@ -7,7 +7,7 @@ import type { GameAction } from '../game/view'
 import { BET_OPTIONS } from './betting'
 
 /**
- * The key for an action, as shown on its button: H/S/D/R for the moves,
+ * The key for an action, as shown on its button: H/S/D/P/R for the moves,
  * 1–5 for the bets (by bet size, so a key always means the same bet), and
  * Enter for starting a hand or starting over.
  */
@@ -16,6 +16,7 @@ function shortcutFor(event: GameEvent): string | null {
         case 'hit': return 'H'
         case 'stand': return 'S'
         case 'doubleDown': return 'D'
+        case 'split': return 'P'
         case 'surrender': return 'R'
         case 'bet': {
             const index = BET_OPTIONS.indexOf(event.amount)

@@ -10,6 +10,7 @@ test('each move has its key', () => {
     expect(shortcutFor({ type: 'doubleDown' })).toBe('D')
     expect(shortcutFor({ type: 'surrender' })).toBe('R')
     expect(shortcutFor({ type: 'startHand' })).toBe('Enter')
+    expect(shortcutFor({ type: 'split' })).toBe('P')
     expect(shortcutFor({ type: 'newGame', credits: 1000 })).toBe('Enter')
     expect(shortcutFor({ type: 'deal' })).toBeNull()
 })

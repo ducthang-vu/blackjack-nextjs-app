@@ -7,6 +7,7 @@ import { useDealAnimation } from './useDealAnimation'
 import { useAppDispatch, useAppSelector } from '../store/store'
 import { gameView, GameAction } from '../game/view'
 import { isAutomaticPhase } from '../game/engine'
+import { GamePhases } from '../game/phases'
 import { startHand, play, autoAdvance } from '../store/actions/GameActions'
 import { CARD_CODES } from '../services/deckService'
 import { preloadCardImages } from '../utils/cardImages'
@@ -33,12 +34,13 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
 
     // Message, buttons and pot are worked out from the game state on every render.
     const { message, actions, pot } = gameView(game, username)
-    const hand = game.current_hand
-    const { banker, player, bankerScore, playerScore } = hand
+    const round = game.round
+    const { banker, bankerScore, hands } = round
+    const playing = [GamePhases.FirstUserAction, GamePhases.UserAction].includes(round.phase)
 
     // While new cards slide in and flip, the moves wait, and the message stays as
     // it was so it doesn't give away a card that's still face down.
-    const { delays, dealing } = useDealAnimation({ player: player.length, banker: banker.length })
+    const { delays, dealing } = useDealAnimation({ player: hands.map(hand => hand.cards.length), banker: banker.length })
     const lastMessage = useRef(message)
     if (!dealing) lastMessage.current = message
     const shownMessage = dealing ? lastMessage.current : message
@@ -76,18 +78,18 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
     // one step per pause. Every change to the hand schedules the next step, and
     // the cleanup cancels a pending one (a new step, or leaving the screen).
     useEffect(() => {
-        if (!isAutomaticPhase(hand.phase)) return
+        if (!isAutomaticPhase(round.phase)) return
         const timer = setTimeout(() => dispatch(autoAdvance()), AUTOMATIC_STEP_DELAY_MS)
         return () => clearTimeout(timer)
-    }, [hand])
+    }, [round])
 
     return (
         <div className="game">
             <GameBoard
                 bankerCards={banker}
-                playerCards={player}
                 bankerScore={bankerScore}
-                playerScore={playerScore}
+                playerHands={hands}
+                active={playing ? round.active : null}
                 delays={delays}
             />
             <ActionBar

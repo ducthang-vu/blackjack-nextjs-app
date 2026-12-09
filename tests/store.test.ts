@@ -22,7 +22,7 @@ const makeStore = () => {
     return store
 }
 type Store = ReturnType<typeof makeStore>
-const phase = (store: Store) => store.getState().game.current_hand.phase
+const phase = (store: Store) => store.getState().game.round.phase
 
 const fullShoe = () => ({ success: true, deck_id: 'abc', remaining: 0, cards: makeCards(...Array(SHOE_SIZE).fill('3')) })
 

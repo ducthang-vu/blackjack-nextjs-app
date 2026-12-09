@@ -2,14 +2,14 @@
  * The blackjack game as a pure state machine: `transition(state, event)` takes
  * the current state and something that happened, and returns the next state.
  * Every rule lives here (what is allowed when, betting and credit, dealing,
- * the dealer, settlement), with no dependency on Redux or React.
+ * splitting, the dealer, settlement), with no dependency on Redux or React.
  *
  * An event that isn't allowed in the current state is ignored: `transition`
  * returns the very same state object, so callers can tell nothing happened.
  */
 import { produce, Draft } from 'immer'
 import type { card as cardInterface } from '../utils/interfaces'
-import { getScore, evaluateResult } from '../utils/functions'
+import { getBasicValue, getScore, evaluateResult } from '../utils/functions'
 import { computePayout } from '../utils/payout'
 import { STARTING_CREDITS, canAfford } from '../utils/betting'
 import { GamePhases } from './phases'
@@ -25,18 +25,33 @@ const BURN_CARDS = 20
 /** Below this many cards left, a hand can't start without a new shoe. */
 const RESHUFFLE_THRESHOLD = 40
 
-interface Hand {
-    phase: GamePhases,
-    player: cardInterface[],
-    banker: cardInterface[],
-    playerScore: string | number | null,
-    bankerScore: string | number | null,
-    ammountBet: number | null,
-    winner: string | null,
-    surrendered: boolean,
-    /** The player doubled down; `ammountBet` is then twice the original bet. */
+type Score = string | number | null
+
+/** One of the player's hands: the only one, or one of the two after a split. */
+interface PlayerHand {
+    cards: cardInterface[],
+    score: Score,
+    /** Credits staked on this hand: the bet, or twice the bet after a double. */
+    stake: number,
     doubled: boolean,
-    /** Credits returned to the player for this hand; null until it ends. */
+    /** Once the round ends: who won this hand, and the credits returned for it. */
+    winner: string | null,
+    payout: number | null,
+}
+
+/** A round: the bet, the player's hand(s), the dealer's cards and where play is. */
+interface Round {
+    phase: GamePhases,
+    /** The bet placed before the deal; a split hand stakes the same again. */
+    bet: number | null,
+    /** The player's hands: one, or two after a split. */
+    hands: PlayerHand[],
+    /** Which of the player's hands is being played. */
+    active: number,
+    banker: cardInterface[],
+    bankerScore: Score,
+    surrendered: boolean,
+    /** Total credits returned to the player; null until the round ends. */
     payout: number | null,
 }
 
@@ -44,7 +59,7 @@ interface GameState {
     credits: number,
     /** Cards still to be dealt, in order. */
     shoe: cardInterface[],
-    current_hand: Hand,
+    round: Round,
 }
 
 type GameEvent =
@@ -57,34 +72,42 @@ type GameEvent =
     | { type: 'hit' }
     | { type: 'stand' }
     | { type: 'doubleDown' }
+    | { type: 'split' }
     | { type: 'surrender' }
     | { type: 'dealerDraw' }
     | { type: 'endHand' }
 
-const emptyHand = (phase: GamePhases): Hand => ({
+const emptyRound = (phase: GamePhases): Round => ({
     phase,
-    player: [],
+    bet: null,
+    hands: [],
+    active: 0,
     banker: [],
-    playerScore: null,
     bankerScore: null,
-    ammountBet: null,
-    winner: null,
     surrendered: false,
-    doubled: false,
     payout: null,
 })
+
+const newPlayerHand = (cards: cardInterface[], stake: number): PlayerHand =>
+    ({ cards, score: null, stake, doubled: false, winner: null, payout: null })
 
 const initialGameState = (credits: number = STARTING_CREDITS): GameState => ({
     credits,
     shoe: [],
-    current_hand: emptyHand(PreGame),
+    round: emptyRound(PreGame),
 })
 
 const isShoeLow = (state: GameState): boolean => state.shoe.length < RESHUFFLE_THRESHOLD
 
 /** A hand can start between hands; it needs a new shoe first if the current one is low. */
-const canStartHand = (state: GameState): boolean => 'startHand' in MACHINE[state.current_hand.phase]
+const canStartHand = (state: GameState): boolean => 'startHand' in MACHINE[state.round.phase]
 const needsNewShoe = (state: GameState): boolean => canStartHand(state) && isShoeLow(state)
+
+/** Whether the player split this round. */
+const isSplit = (round: Round): boolean => round.hands.length > 1
+
+/** The hand being played. */
+const activeHand = (round: Round): PlayerHand => round.hands[round.active]
 
 /** Phases the game plays by itself, and the event that moves each one on. */
 const AUTOMATIC_EVENTS: Partial<Record<GamePhases, GameEvent>> = {
@@ -93,32 +116,65 @@ const AUTOMATIC_EVENTS: Partial<Record<GamePhases, GameEvent>> = {
     [Endgame]: { type: 'endHand' },
 }
 const isAutomaticPhase = (phase: GamePhases): boolean => phase in AUTOMATIC_EVENTS
-const automaticEvent = (state: GameState): GameEvent | null => AUTOMATIC_EVENTS[state.current_hand.phase] ?? null
+const automaticEvent = (state: GameState): GameEvent | null => AUTOMATIC_EVENTS[state.round.phase] ?? null
 
 /* Helpers that change a draft. */
 
 const draw = (state: Draft<GameState>, count: number) => state.shoe.splice(0, count)
 
-const updateScores = (hand: Draft<Hand>) => {
-    hand.playerScore = getScore(hand.player)
-    hand.bankerScore = getScore(hand.banker)
+/** Scores a hand: after a split, two cards making 21 are 21, not a blackjack. */
+const scoreHand = (round: Draft<Round>, hand: Draft<PlayerHand>) => {
+    const score = getScore(hand.cards)
+    hand.score = isSplit(round) && score === 'blackjack' ? 21 : score
 }
 
-/** Ends the hand and pays the player. Every way a hand ends goes through here, once. */
-const finishHand = (state: Draft<GameState>, winner: string) => {
-    const hand = state.current_hand
-    hand.winner = winner
-    hand.phase = GameEnded
-    hand.payout = computePayout(hand)
-    state.credits += hand.payout
+/** Gives the hand one card and scores it. */
+const dealTo = (state: Draft<GameState>, hand: Draft<PlayerHand>) => {
+    hand.cards.push(...draw(state, 1))
+    scoreHand(state.round, hand)
 }
 
-/** After the player's card: bust ends the hand, 21 hands over to the dealer. */
-const afterPlayerCard = (state: Draft<GameState>, { canContinue }: { canContinue: boolean }) => {
-    const hand = state.current_hand
-    if (hand.playerScore === 'busted') finishHand(state, 'banker')
-    else if (!canContinue || hand.playerScore === 21) hand.phase = BankerAction
-    else hand.phase = UserAction
+/** Ends the round and pays each hand. Every way a round ends goes through here, once. */
+const settle = (state: Draft<GameState>) => {
+    const round = state.round
+    round.hands.forEach((hand, index) => {
+        hand.winner = round.surrendered ? 'banker' : evaluateResult(hand.score, round.bankerScore)
+        hand.payout = computePayout(hand, {
+            bankerScore: round.bankerScore,
+            surrendered: round.surrendered,
+            // A dealer blackjack only takes the original bet, which the first hand carries.
+            originalBet: index === 0 ? round.bet! : 0,
+        })
+    })
+    round.payout = round.hands.reduce((sum, hand) => sum + hand.payout!, 0)
+    round.phase = GameEnded
+    state.credits += round.payout
+}
+
+/**
+ * The active hand is done (stood, doubled, busted or made 21): play the next
+ * hand, or after the last one let the dealer play, unless every hand is bust.
+ */
+const nextHand = (state: Draft<GameState>) => {
+    const round = state.round
+    if (round.active < round.hands.length - 1) {
+        round.active += 1
+        // A split hand gets its second card when its turn comes.
+        dealTo(state, activeHand(round))
+        if (activeHand(round).score === 21) nextHand(state)
+        else round.phase = FirstUserAction
+    } else if (round.hands.every(hand => hand.score === 'busted')) {
+        settle(state)
+    } else {
+        round.phase = BankerAction
+    }
+}
+
+/** After a Hit: a bust or 21 ends this hand, otherwise the player goes on. */
+const afterHit = (state: Draft<GameState>) => {
+    const score = activeHand(state.round).score
+    if (score === 'busted' || score === 21) nextHand(state)
+    else state.round.phase = UserAction
 }
 
 /* Transitions. Each runs only in the phases the machine below allows it in;
@@ -130,80 +186,107 @@ type Transition<K extends EventType> = (state: Draft<GameState>, event: Extract<
 
 const newGame: Transition<'newGame'> = (state, { credits }) => {
     state.credits = credits
-    state.current_hand = emptyHand(PreGame)
+    state.round = emptyRound(PreGame)
 }
 
 const startHand: Transition<'startHand'> = (state, { shoe }) => {
     if (shoe) state.shoe = shoe.slice(BURN_CARDS)
     else if (isShoeLow(state)) return
-    state.current_hand = emptyHand(BettinStage)
+    state.round = emptyRound(BettinStage)
 }
 
 const bet: Transition<'bet'> = (state, { amount }) => {
     if (!canAfford(state.credits, amount)) return
-    state.current_hand.ammountBet = amount
+    state.round.bet = amount
     state.credits -= amount
-    state.current_hand.phase = InitialDraw
+    state.round.phase = InitialDraw
 }
 
 const deal: Transition<'deal'> = state => {
-    const hand = state.current_hand
+    const round = state.round
     // The first card is burned, then player, dealer, player.
     const [, player1, dealer1, player2] = draw(state, 4)
-    hand.player = [player1, player2]
-    hand.banker = [dealer1]
-    updateScores(hand)
-    if (hand.playerScore === 'blackjack') {
+    round.hands = [newPlayerHand([player1, player2], round.bet!)]
+    round.banker = [dealer1]
+    scoreHand(round, round.hands[0])
+    round.bankerScore = getScore(round.banker)
+    if (round.hands[0].score === 'blackjack') {
         // Against a 10 or an ace the dealer draws once, for a possible blackjack.
-        hand.phase = [10, 11].includes(Number(hand.bankerScore)) ? BankerAction : Endgame
+        round.phase = [10, 11].includes(Number(round.bankerScore)) ? BankerAction : Endgame
     } else {
-        hand.phase = FirstUserAction
+        round.phase = FirstUserAction
     }
 }
 
 const hit: Transition<'hit'> = state => {
-    state.current_hand.player.push(...draw(state, 1))
-    updateScores(state.current_hand)
-    afterPlayerCard(state, { canContinue: true })
+    dealTo(state, activeHand(state.round))
+    afterHit(state)
 }
 
 const stand: Transition<'stand'> = state => {
-    state.current_hand.phase = BankerAction
+    nextHand(state)
 }
 
 const doubleDown: Transition<'doubleDown'> = state => {
-    const hand = state.current_hand
-    // On 10 or 11, if the player can stake the bet again.
-    if (![10, 11].includes(Number(hand.playerScore))) return
-    if (!canAfford(state.credits, hand.ammountBet)) return
-    state.credits -= hand.ammountBet
-    hand.ammountBet *= 2
+    const hand = activeHand(state.round)
+    // On 10 or 11, if the player can stake the bet again; then exactly one more card.
+    if (![10, 11].includes(Number(hand.score))) return
+    if (!canAfford(state.credits, hand.stake)) return
+    state.credits -= hand.stake
+    hand.stake *= 2
     hand.doubled = true
-    hand.player.push(...draw(state, 1))
-    updateScores(hand)
-    afterPlayerCard(state, { canContinue: false })
+    dealTo(state, hand)
+    nextHand(state)
+}
+
+/** Two cards of the same value can be split once, if the player can stake the bet again. */
+const canSplitHand = (state: GameState): boolean => {
+    const round = state.round
+    const [first, second] = round.hands[0].cards
+    return !isSplit(round) && getBasicValue(first.value) === getBasicValue(second.value)
+        && canAfford(state.credits, round.bet)
+}
+
+const split: Transition<'split'> = state => {
+    if (!canSplitHand(state)) return
+    const round = state.round
+    const [first, second] = round.hands[0].cards
+    state.credits -= round.bet!
+    round.hands = [newPlayerHand([first], round.bet!), newPlayerHand([second], round.bet!)]
+    round.active = 0
+    dealTo(state, round.hands[0])
+    if (getBasicValue(first.value) === 11) {
+        // Split aces get one card each, then the dealer plays.
+        dealTo(state, round.hands[1])
+        round.active = 1
+        round.phase = BankerAction
+    } else if (round.hands[0].score === 21) {
+        nextHand(state)
+    } else {
+        round.phase = FirstUserAction
+    }
 }
 
 const surrender: Transition<'surrender'> = state => {
-    state.current_hand.surrendered = true
-    finishHand(state, 'banker')
+    if (isSplit(state.round)) return
+    state.round.surrendered = true
+    settle(state)
 }
 
 const dealerDraw: Transition<'dealerDraw'> = state => {
-    const hand = state.current_hand
-    hand.banker.push(...draw(state, 1))
-    updateScores(hand)
-    const score = hand.bankerScore
+    const round = state.round
+    round.banker.push(...draw(state, 1))
+    round.bankerScore = getScore(round.banker)
+    const score = round.bankerScore
     // The dealer stands on all 17s; one card is enough to check a player blackjack.
     const dealerDone = (typeof score === 'number' && score >= 17)
         || score === 'blackjack' || score === 'busted'
-        || hand.playerScore === 'blackjack'
-    if (dealerDone) hand.phase = Endgame
+        || round.hands[0].score === 'blackjack'
+    if (dealerDone) round.phase = Endgame
 }
 
 const endHand: Transition<'endHand'> = state => {
-    const hand = state.current_hand
-    finishHand(state, evaluateResult(hand.playerScore, hand.bankerScore))
+    settle(state)
 }
 
 /**
@@ -214,13 +297,15 @@ const endHand: Transition<'endHand'> = state => {
  *   FirstUserAction ──hit──▶ UserAction ──hit──▶ … ──stand──▶ BankerAction
  *   FirstUserAction ──doubleDown / stand──▶ BankerAction ──dealerDraw…──▶ Endgame
  *   Endgame ──endHand──▶ GameEnded ──startHand──▶ Betting
- *   A bust (hit) or a surrender goes straight to GameEnded; a blackjack skips the player's turn.
+ *   FirstUserAction ──split──▶ FirstUserAction (hand 1) … ──▶ FirstUserAction (hand 2) … ──▶ BankerAction
+ *   A bust on the last hand in play or a surrender goes straight to GameEnded;
+ *   a blackjack skips the player's turn.
  */
 const MACHINE: Record<GamePhases, { [K in EventType]?: Transition<K> }> = {
     [PreGame]: { newGame, startHand },
     [BettinStage]: { newGame, bet },
     [InitialDraw]: { deal },
-    [FirstUserAction]: { hit, stand, doubleDown, surrender },
+    [FirstUserAction]: { hit, stand, doubleDown, split, surrender },
     [UserAction]: { hit, stand },
     [BankerAction]: { dealerDraw },
     [Endgame]: { endHand },
@@ -232,7 +317,7 @@ const acceptedEvents = (phase: GamePhases): EventType[] => Object.keys(MACHINE[p
 
 /** The next state after `event`, or the same object if `event` isn't allowed now. */
 function transition<S extends GameState>(state: S, event: GameEvent): S {
-    const run = MACHINE[state.current_hand.phase][event.type] as Transition<EventType> | undefined
+    const run = MACHINE[state.round.phase][event.type] as Transition<EventType> | undefined
     if (!run) return state
     return produce(state, draft => { run(draft as Draft<GameState>, event as never) })
 }
@@ -241,7 +326,7 @@ const canTransition = (state: GameState, event: GameEvent): boolean => transitio
 
 export {
     transition, canTransition, acceptedEvents, initialGameState,
-    canStartHand, needsNewShoe, isAutomaticPhase, automaticEvent,
+    canStartHand, needsNewShoe, isAutomaticPhase, automaticEvent, isSplit, activeHand,
     SHOE_DECKS, SHOE_SIZE, BURN_CARDS, RESHUFFLE_THRESHOLD,
 }
-export type { GameState, GameEvent, Hand }
+export type { GameState, GameEvent, Round, PlayerHand, Score }

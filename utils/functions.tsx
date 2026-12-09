@@ -48,7 +48,9 @@ function scoreLabel(cards:cardInterface[], score:string|number|null):string|numb
     return score
 }
 
-function evaluateResult(playerScore:string|number, bankerScore:string|number) {
+function evaluateResult(playerScore:string|number|null, bankerScore:string|number|null) {
+    // A busted hand loses, even if the dealer busts too.
+    if (playerScore === 'busted') return 'banker'
     if (playerScore === bankerScore) {
         return 'tie'
     }

@@ -5,14 +5,30 @@ import { DealDelays, scoreRevealTime } from '../utils/dealAnimation'
 import Card from './Card'
 
 
+/** One of the player's hands, as the board shows it. */
+interface BoardHand {
+    cards: cardInterface[],
+    score: number|string|null,
+    stake: number,
+    /** Once the round ends: who won the hand, and what it paid. */
+    winner: string|null,
+    payout: number|null,
+}
+
 interface GameBoardProps {
     bankerCards: cardInterface[],
-    playerCards: cardInterface[],
     bankerScore: number|string|null,
-    playerScore: number|string|null,
+    /** The player's hands: one, or two after a split. */
+    playerHands: BoardHand[],
+    /** The hand being played, or null when the player isn't playing. */
+    active: number|null,
     /** Deal animation delays for each card (see useDealAnimation). */
     delays: DealDelays,
 }
+
+/** A split hand's result: what it won, or what came back. */
+const resultText = ({ winner, payout }: BoardHand): string =>
+    winner === 'player' ? `Won $${payout}` : winner === 'tie' ? `Push $${payout}` : payout ? `$${payout} back` : 'Lost'
 
 const scoreText = (score: number|string|null): string =>
     score === 'blackjack' ? 'Blackjack' : score === 'busted' ? 'Bust' : String(score ?? '')
@@ -70,14 +86,16 @@ const Score = ({ score, revealAfter }: { score: number|string|null, revealAfter:
     )
 }
 
-const Hand = ({ label, cardsLabel, cards, score, delays }: {
+const Hand = ({ label, cardsLabel, cards, score, delays, active = false, note = null }: {
     label: string, cardsLabel: string, cards: cardInterface[], score: number|string|null, delays: (number | null)[],
+    active?: boolean, note?: string|null,
 }): React.JSX.Element => (
-    <div className="hand">
+    <div className={`hand${active ? ' hand--active' : ''}`} aria-current={active || undefined}>
         <div className="hand__head">
             <h2 className="hand__label">{label}</h2>
             <Score key={String(score)} score={scoreLabel(cards, score)} revealAfter={scoreRevealTime(delays)} />
         </div>
+        {note && <p className="hand__note">{note}</p>}
         {/* Cascade, as dealt at a casino: each card on top of the previous one,
             a little lower and to the right, so every card's corner stays visible. */}
         <ul className="hand__cards" aria-label={cardsLabel} style={{ '--count': cards.length } as React.CSSProperties}>
@@ -99,7 +117,18 @@ const Hand = ({ label, cardsLabel, cards, score, delays }: {
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                gap: var(--space-2);
+                flex-wrap: wrap;
+                gap: var(--space-1) var(--space-2);
+            }
+
+            .hand--active .hand__label {
+                color: var(--accent);
+            }
+
+            .hand__note {
+                font-size: 13px;
+                font-weight: 600;
+                white-space: nowrap;
             }
 
             .hand__label {
@@ -108,6 +137,7 @@ const Hand = ({ label, cardsLabel, cards, score, delays }: {
                 text-transform: uppercase;
                 letter-spacing: 0.06em;
                 color: var(--text-muted);
+                white-space: nowrap;
             }
 
             /* The box is one card wide and centred, so the first card is centred and
@@ -132,19 +162,35 @@ const Hand = ({ label, cardsLabel, cards, score, delays }: {
 const GameBoard = (
     {
         bankerCards,
-        playerCards,
         bankerScore,
-        playerScore,
+        playerHands,
+        active,
         delays
     }:GameBoardProps):React.JSX.Element => {
-
+    const split = playerHands.length > 1
 
     return (
-            <section className="GameBoardComponent panel" aria-label="Table">
-                {playerCards.length ?
+            <section className={`GameBoardComponent panel${split ? ' GameBoardComponent--split' : ''}`} aria-label="Table">
+                {playerHands.length ?
                     <div className="hands">
                         <Hand label="Dealer" cardsLabel="Dealer's cards" cards={bankerCards} score={bankerScore} delays={delays.banker} />
-                        <Hand label="You" cardsLabel="Your cards" cards={playerCards} score={playerScore} delays={delays.player} />
+                        {split ?
+                            <div className="player-hands">
+                                {playerHands.map((hand, index) =>
+                                    <Hand
+                                        key={index}
+                                        label={`Hand ${index + 1}`}
+                                        cardsLabel={`Your hand ${index + 1}`}
+                                        cards={hand.cards}
+                                        score={hand.score}
+                                        delays={delays.player[index]}
+                                        active={index === active}
+                                        note={hand.winner ? resultText(hand) : `Bet $${hand.stake}`}
+                                    />
+                                )}
+                            </div> :
+                            <Hand label="You" cardsLabel="Your cards" cards={playerHands[0].cards} score={playerHands[0].score} delays={delays.player[0]} />
+                        }
                     </div> :
                     <div className="empty">
                         <p className="empty__title">No cards on the table</p>
@@ -174,6 +220,23 @@ const GameBoard = (
                         display: flex;
                         flex-direction: column;
                         gap: var(--space-5);
+                    }
+
+                    /* After a split: the two hands side by side, each with room for its cascade. */
+                    .player-hands {
+                        display: flex;
+                        justify-content: center;
+                        gap: var(--space-5);
+                    }
+
+                    .player-hands > :global(.hand) {
+                        min-width: calc(var(--card-width) + 3 * var(--stack-dx) + 2 * var(--space-2));
+                        padding: var(--space-2);
+                        border-radius: var(--radius);
+                    }
+
+                    .player-hands > :global(.hand--active) {
+                        box-shadow: 0 0 0 2px var(--accent);
                     }
 
                     .empty {
@@ -219,6 +282,24 @@ const GameBoard = (
                         .hands > :global(*) {
                             flex: 1;
                             min-width: 0;
+                        }
+
+                        /* Three cascades in a row: smaller cards so they fit. */
+                        .GameBoardComponent--split {
+                            --card-height: 76px;
+                        }
+
+                        .GameBoardComponent--split .hands > :global(.player-hands) {
+                            flex: 2;
+                        }
+
+                        .player-hands {
+                            gap: var(--space-2);
+                        }
+
+                        .player-hands > :global(.hand) {
+                            min-width: 0;
+                            flex: 1;
                         }
                     }
                 `}

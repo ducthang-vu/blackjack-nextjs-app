@@ -1,35 +1,40 @@
+/** One of the player's hands as it is settled. */
 interface SettledHand {
     winner: string | null,
-    playerScore: string | number | null,
-    bankerScore: string | number | null,
-    ammountBet: number | null,
-    surrendered: boolean,
-    doubled: boolean,
+    score: string | number | null,
+    /** Credits staked on the hand (twice the bet after a double). */
+    stake: number,
 }
 
-/** A doubled hand lost to a dealer blackjack: only the original bet is lost (international rule). */
-const isDoubleRefunded = ({ winner, bankerScore, doubled }: SettledHand): boolean =>
-    doubled && winner === 'banker' && bankerScore === 'blackjack'
+interface Settlement {
+    bankerScore: string | number | null,
+    surrendered: boolean,
+    /**
+     * Of this hand's stake, what a dealer blackjack takes: the original bet
+     * on the first hand, nothing on a split hand. The dealer draws its second
+     * card only after the player has acted, so under the international rule
+     * a dealer blackjack takes only the original bet; doubles and split bets
+     * come back.
+     */
+    originalBet: number,
+}
 
 /**
- * Credits returned to the player when a hand ends. The bet was already
- * deducted when it was placed, so a win returns stake + winnings.
+ * Credits returned to the player for a hand when the round ends. The stake
+ * was already deducted when it was placed, so a win returns stake + winnings.
  */
-function computePayout(hand: SettledHand): number {
-    const { winner, playerScore, ammountBet, surrendered } = hand
-    const bet = ammountBet ?? 0
-    if (surrendered) return bet / 2
-    // The dealer drew its second card after the player doubled, so the double comes back.
-    if (isDoubleRefunded(hand)) return bet / 2
+function computePayout({ winner, score, stake }: SettledHand, { bankerScore, surrendered, originalBet }: Settlement): number {
+    if (surrendered) return stake / 2
     switch (winner) {
         case 'player':
-            return playerScore === 'blackjack' ? 2.5 * bet : 2 * bet
+            return score === 'blackjack' ? 2.5 * stake : 2 * stake
         case 'tie':
-            return bet
+            return stake
         default:
-            return 0
+            // A busted hand is lost before the dealer plays; any other loss to a blackjack returns the extras.
+            return bankerScore === 'blackjack' && score !== 'busted' ? stake - originalBet : 0
     }
 }
 
-export { computePayout, isDoubleRefunded }
-export type { SettledHand }
+export { computePayout }
+export type { SettledHand, Settlement }

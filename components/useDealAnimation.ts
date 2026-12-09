@@ -32,9 +32,13 @@ interface DealAnimation {
  */
 function useDealAnimation(counts: CardCounts): DealAnimation {
     const seen = useRef<CardCounts>(counts)
+    // A split moves the second card to a new hand: each hand keeps one card it
+    // already had, and only the cards dealt to them now are new.
+    const split = seen.current.player.length > 0 && counts.player.length > seen.current.player.length
     // A new hand clears the table, so counting starts again from zero.
     const before: CardCounts = {
-        player: Math.min(seen.current.player, counts.player),
+        player: counts.player.map((count, hand) =>
+            Math.min(split ? 1 : seen.current.player[hand] ?? 0, count)),
         banker: Math.min(seen.current.banker, counts.banker),
     }
     const delays = dealDelays(before, counts)
@@ -50,7 +54,7 @@ function useDealAnimation(counts: CardCounts): DealAnimation {
             setSettled(true)
             return
         }
-        const newDelays = [...delays.player, ...delays.banker].filter((delay): delay is number => delay !== null)
+        const newDelays = [...delays.player.flat(), ...delays.banker].filter((delay): delay is number => delay !== null)
         if (reduced) {
             playSound('flip') // no animation: the cards are simply there
             setSettled(true)
@@ -63,7 +67,7 @@ function useDealAnimation(counts: CardCounts): DealAnimation {
         ])
         timers.push(setTimeout(() => setSettled(true), finishAt))
         return () => timers.forEach(clearTimeout)
-    }, [counts.player, counts.banker])
+    }, [counts.player.join(), counts.banker])
 
     // New cards count as dealing from the very render they appear in, so the
     // buttons never flash up before the deal starts.

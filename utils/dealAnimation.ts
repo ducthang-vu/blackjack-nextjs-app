@@ -11,38 +11,44 @@ const DEAL_SLIDE_MS = 450
 /** Flip from face down to face up. */
 const DEAL_FLIP_MS = 350
 
+/** Cards on the table: in each of the player's hands (one, or two after a split), and the dealer's. */
 interface CardCounts {
-    player: number,
+    player: number[],
     banker: number,
 }
 
 /** For each new card, the delay before it starts moving; null for cards already on the table. */
 interface DealDelays {
-    player: (number | null)[],
+    player: (number | null)[][],
     banker: (number | null)[],
 }
 
+/** A card's place: one of the player's hands (by index) or the dealer's. */
+type Slot = [hand: number | 'banker', index: number]
+
 /**
  * Delays for the cards that weren't on the table before (`seen`). The first
- * deal goes player, dealer, player; any other new cards go player first, then
- * dealer, in order.
+ * deal goes player, dealer, player; any other new cards go to the player's
+ * hands first, in order, then to the dealer.
  */
 function dealDelays(seen: CardCounts, now: CardCounts): DealDelays {
-    const newPlayer = range(seen.player, now.player)
-    const newBanker = range(seen.banker, now.banker)
-    const firstDeal = seen.player === 0 && seen.banker === 0 && now.player >= 2 && now.banker >= 1
-    const order: ['player' | 'banker', number][] = firstDeal
-        ? [['player', 0], ['banker', 0], ['player', 1],
-           ...newPlayer.slice(2).map(i => ['player', i] as ['player', number]),
-           ...newBanker.slice(1).map(i => ['banker', i] as ['banker', number])]
-        : [...newPlayer.map(i => ['player', i] as ['player', number]),
-           ...newBanker.map(i => ['banker', i] as ['banker', number])]
+    const newPlayer: Slot[] = now.player.flatMap((count, hand) =>
+        range(seen.player[hand] ?? 0, count).map(i => [hand, i] as Slot))
+    const newBanker: Slot[] = range(seen.banker, now.banker).map(i => ['banker', i] as Slot)
+    const firstDeal = seen.player.every(count => count === 0) && seen.banker === 0
+        && now.player.length === 1 && now.player[0] >= 2 && now.banker >= 1
+    const order: Slot[] = firstDeal
+        ? [[0, 0], ['banker', 0], [0, 1], ...newPlayer.slice(2), ...newBanker.slice(1)]
+        : [...newPlayer, ...newBanker]
 
     const delays: DealDelays = {
-        player: Array(now.player).fill(null),
+        player: now.player.map(count => Array(count).fill(null)),
         banker: Array(now.banker).fill(null),
     }
-    order.forEach(([side, index], position) => { delays[side][index] = position * DEAL_STAGGER_MS })
+    order.forEach(([hand, index], position) => {
+        const cards = hand === 'banker' ? delays.banker : delays.player[hand]
+        cards[index] = position * DEAL_STAGGER_MS
+    })
     return delays
 }
 
@@ -57,7 +63,7 @@ function scoreRevealTime(delays: (number | null)[]): number | null {
 
 /** When every newly dealt card, on both sides, is face up; null if nothing new was dealt. */
 function dealFinishTime(delays: DealDelays): number | null {
-    return scoreRevealTime([...delays.player, ...delays.banker])
+    return scoreRevealTime([...delays.player.flat(), ...delays.banker])
 }
 
 const range = (from: number, to: number): number[] =>

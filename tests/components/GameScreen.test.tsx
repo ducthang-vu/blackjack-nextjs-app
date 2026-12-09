@@ -19,7 +19,7 @@ const message = () => document.querySelector('.message')!.textContent
 const buttons = () => Array.from(document.querySelectorAll('.action-bar button')) as HTMLButtonElement[]
 const labels = () => buttons().map(b => b.firstChild!.textContent)
 const waiting = () => document.querySelector('.buttons')!.classList.contains('buttons--waiting')
-const phase = (store: Store) => store.getState().game.current_hand.phase
+const phase = (store: Store) => store.getState().game.round.phase
 const advance = (ms: number) => act(() => { jest.advanceTimersByTime(ms) })
 const key = (k: string, init: KeyboardEventInit = {}, target: Window | Element = window) =>
     act(() => { fireEvent.keyDown(target, { key: k, ...init }) })
@@ -60,11 +60,11 @@ test('keys are ignored while dealing, with a modifier, on repeat, while typing, 
     key('Enter', {}, buttons()[0]) // the button's own click handles Enter
     key('x') // no such action
     key('1') // bets aren't on offer mid-hand
-    expect(store.getState().game.current_hand.player).toHaveLength(2)
+    expect(store.getState().game.round.hands[0].cards).toHaveLength(2)
     expect(phase(store)).toBe(GamePhases.FirstUserAction)
 
     key('h')
-    expect(store.getState().game.current_hand.player).toHaveLength(3) // 18
+    expect(store.getState().game.round.hands[0].cards).toHaveLength(3) // 18
 })
 
 test('Stand by key, the dealer plays by itself, and Enter starts the next hand', () => {
