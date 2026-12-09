@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 
 import GameBoard from './GameBoard'
 import ActionBar from './ActionBar'
+import { useDealAnimation } from './useDealAnimation'
 
 import { useAppDispatch, useAppSelector } from '../store/store'
 import { gameView, GameAction } from '../game/view'
@@ -9,6 +10,8 @@ import { isAutomaticPhase } from '../game/engine'
 import { startHand, play, autoAdvance } from '../store/actions/GameActions'
 import { CARD_CODES } from '../services/deckService'
 import { preloadCardImages } from '../utils/cardImages'
+import { shortcutFor, actionForKey } from '../utils/shortcuts'
+import { playSound } from '../utils/sound'
 
 
 interface GameProps {
@@ -17,6 +20,11 @@ interface GameProps {
 
 /** Pause before each automatic step: the deal, each dealer card, the result. */
 const AUTOMATIC_STEP_DELAY_MS = 1500
+
+/** Key presses that belong to whatever has focus, not to the game. */
+const isTypingTarget = (target: EventTarget | null): boolean =>
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
 
 const Game = ({ username }:GameProps): React.JSX.Element => {
@@ -28,9 +36,38 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
     const hand = game.current_hand
     const { banker, player, bankerScore, playerScore } = hand
 
-    // Each button sends its event to the game; starting a hand may first fetch a shoe.
-    const run = ({ event }: GameAction) =>
+    // While new cards slide in and flip, the moves wait, and the message stays as
+    // it was so it doesn't give away a card that's still face down.
+    const { delays, dealing } = useDealAnimation({ player: player.length, banker: banker.length })
+    const lastMessage = useRef(message)
+    if (!dealing) lastMessage.current = message
+    const shownMessage = dealing ? lastMessage.current : message
+    const blocked = dealing || game.pending
+
+    // Each action sends its event to the game; starting a hand may first fetch a shoe.
+    const run = ({ event }: GameAction) => {
+        if (event.type === 'bet') playSound('chip')
         dispatch(event.type === 'startHand' ? startHand() : play(event))
+    }
+
+    // Keyboard shortcuts for the actions on offer (see utils/shortcuts.ts).
+    const current = useRef({ actions, blocked, run })
+    current.current = { actions, blocked, run }
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTypingTarget(e.target)) return
+            // Enter on a focused button already clicks it.
+            if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) return
+            const { actions, blocked, run } = current.current
+            if (blocked) return
+            const action = actionForKey(e.key, actions)
+            if (!action) return
+            e.preventDefault()
+            run(action)
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+    }, [])
 
     // Fetch every card face up front, so cards are ready when they're dealt.
     useEffect(() => preloadCardImages(CARD_CODES), [])
@@ -51,14 +88,20 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
                 playerCards={player}
                 bankerScore={bankerScore}
                 playerScore={playerScore}
+                delays={delays}
             />
             <ActionBar
                 username={username}
                 credits={game.credits}
                 pot={pot}
-                message={message}
-                buttons={actions.map(action => ({ label: action.label, onClick: () => run(action) }))}
+                message={shownMessage}
+                buttons={actions.map(action => ({
+                    label: action.label,
+                    onClick: () => run(action),
+                    shortcut: shortcutFor(action.event),
+                }))}
                 disabled={game.pending}
+                waiting={dealing}
             />
             <style jsx>{`
                 .game {

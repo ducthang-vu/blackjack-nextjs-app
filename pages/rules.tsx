@@ -18,6 +18,13 @@ export default function Rules() {
                     <li>The dealer stands on all 17s, including a soft 17.</li>
                     <li>Insurance and splitting aren&apos;t available.</li>
                 </ul>
+
+                <h2>Keyboard</h2>
+                <ul>
+                    <li><kbd>H</kbd> Hit, <kbd>S</kbd> Stand, <kbd>D</kbd> Double Down, <kbd>R</kbd> Surrender</li>
+                    <li><kbd>1</kbd>–<kbd>5</kbd> bet $10, $20, $30, $40 or $50</li>
+                    <li><kbd>Enter</kbd> start a new hand (or start over)</li>
+                </ul>
             </article>
         </Layout>
     )

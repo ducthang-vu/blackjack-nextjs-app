@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useState } from 'react'
 import { card as cardInterface } from '../utils/interfaces'
-import { CardCounts, dealDelays, scoreRevealTime } from '../utils/dealAnimation'
+import { DealDelays, scoreRevealTime } from '../utils/dealAnimation'
 import Card from './Card'
 
 
@@ -9,6 +9,8 @@ interface GameBoardProps {
     playerCards: cardInterface[],
     bankerScore: number|string|null,
     playerScore: number|string|null,
+    /** Deal animation delays for each card (see useDealAnimation). */
+    delays: DealDelays,
 }
 
 const scoreText = (score: number|string|null): string =>
@@ -131,20 +133,10 @@ const GameBoard = (
         bankerCards,
         playerCards,
         bankerScore,
-        playerScore
+        playerScore,
+        delays
     }:GameBoardProps):React.JSX.Element => {
 
-    // Cards already on the table when the board appears (e.g. back from the
-    // Rules page) are shown as they are; only cards dealt from now on animate.
-    const counts: CardCounts = { player: playerCards.length, banker: bankerCards.length }
-    const seen = useRef<CardCounts>(counts)
-    // A new hand clears the table, so counting starts again from zero.
-    const before: CardCounts = {
-        player: Math.min(seen.current.player, counts.player),
-        banker: Math.min(seen.current.banker, counts.banker),
-    }
-    const delays = dealDelays(before, counts)
-    useEffect(() => { seen.current = counts })
 
     return (
             <section className="GameBoardComponent panel" aria-label="Table">

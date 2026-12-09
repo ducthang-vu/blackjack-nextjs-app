@@ -2,6 +2,7 @@ import React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import ThemeToggle from '../components/ThemeToggle'
+import SoundToggle from '../components/SoundToggle'
 import { link as linkInterface } from '../utils/interfaces'
 
 interface props {
@@ -27,6 +28,7 @@ const MainHeader = ({ links }: props): React.JSX.Element => {
                             {label}
                         </Link>
                     )}
+                    <SoundToggle />
                     <ThemeToggle />
                 </nav>
             </div>
