@@ -63,4 +63,11 @@ test('playing a sound while off, or without Web Audio, does nothing', () => {
     expect(() => sound.playSound('chip')).not.toThrow()
 })
 
+test('without a window (server rendering) sound stays off and playing does nothing', () => {
+    const sound = freshSound()
+    expect(sound.isSoundOn()).toBe(false)
+    sound.setSoundOn(true) // can't be saved without a window: applies in memory only
+    expect(() => sound.playSound('slide')).not.toThrow()
+})
+
 export {}

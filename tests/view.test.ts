@@ -79,6 +79,9 @@ describe('automatic phases have no buttons', () => {
             { type: 'stand' }, { type: 'dealerDraw' }, { type: 'dealerDraw' })
         expect(view(bust).message).toBe('Banker busts!')
         expect(view(dealt({ player: ['ACE', 'KING'], dealer: '6' })).message).toBe('Blackjack!')
+
+        const dealerBlackjack = run(dealt({ player: ['10', 'QUEEN'], dealer: '10', next: ['ACE'] }), { type: 'stand' }, { type: 'dealerDraw' })
+        expect(view(dealerBlackjack).message).toBe('Banker has blackjack!')
     })
 })
 

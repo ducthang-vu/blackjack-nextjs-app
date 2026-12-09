@@ -29,4 +29,8 @@ test('surrender returns half the stake', () => {
     expect(computePayout(hand({ winner: 'banker', surrendered: true }))).toBe(10)
 })
 
+test('a hand without a bet pays nothing', () => {
+    expect(computePayout(hand({ ammountBet: null }))).toBe(0)
+})
+
 export {}
