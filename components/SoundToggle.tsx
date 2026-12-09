@@ -30,6 +30,7 @@ const SoundToggle = (): React.JSX.Element => {
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
+                    flex: none;
                     width: 32px;
                     height: 32px;
                     margin-left: var(--space-1);

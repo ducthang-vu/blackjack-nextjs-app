@@ -22,7 +22,7 @@ const MainHeader = ({ links }: props): React.JSX.Element => {
                         <Link
                             key={path}
                             href={path}
-                            className={`nav-link${pathname === path ? ' nav-link--active' : ''}`}
+                            className={`nav-link${pathname === path ? ' nav-link--active' : ''}${path === '/' ? ' nav-link--home' : ''}`}
                             aria-current={pathname === path ? 'page' : undefined}
                         >
                             {label}
@@ -81,6 +81,29 @@ const MainHeader = ({ links }: props): React.JSX.Element => {
 
                 .header :global(.nav-link--active) {
                     color: var(--text);
+                }
+
+                /* Phones: one row, tighter. The whole header must fit in 320 px. */
+                @media (max-width: 640px) {
+                    .header__inner {
+                        padding: var(--space-2) var(--space-3);
+                        gap: var(--space-2);
+                    }
+
+                    .nav {
+                        gap: 0;
+                    }
+
+                    .header :global(.nav-link) {
+                        padding: var(--space-1) 6px;
+                    }
+                }
+
+                /* The narrowest phones: ♠ Blackjack already links to the game. */
+                @media (max-width: 359px) {
+                    .header :global(.nav-link--home) {
+                        display: none;
+                    }
                 }
             `}</style>
         </header>
