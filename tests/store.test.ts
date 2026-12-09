@@ -2,7 +2,7 @@
 // passing player and automatic events to the state machine.
 import { configureStore } from '@reduxjs/toolkit'
 import userReducer from '../store/slices/userSlice'
-import gameReducer, { gameEvent, requestStarted } from '../store/slices/gameSlice'
+import gameReducer, { gameEvent, requestStarted, statsReset } from '../store/slices/gameSlice'
 import { startHand, play, autoAdvance } from '../store/actions/GameActions'
 import { newDeckDraw } from '../services/deckService'
 import { BURN_CARDS, SHOE_SIZE } from '../game/engine'
@@ -98,6 +98,25 @@ test('a whole hand through the store: player events and automatic steps', () => 
 
     expect(phase(store)).toBe(GamePhases.GameEnded)
     expect(store.getState().game.credits).toBe(1020)
+})
+
+test('each settled round is recorded in the stats once, until they are reset', () => {
+    const store = makeStore()
+    expect(store.getState().game.stats.hands).toBe(0)
+    store.dispatch(gameEvent({ type: 'startHand', shoe: shoeOf('2', '10', 'KING', '6') }))
+    store.dispatch(play({ type: 'bet', amount: 20 }))
+    store.dispatch(autoAdvance()) // deal: 16 v 10
+    expect(store.getState().game.stats.hands).toBe(0)
+    store.dispatch(play({ type: 'surrender' }))
+    expect(store.getState().game.stats).toMatchObject({ hands: 1, surrenders: 1, net: -10 })
+    // Events that change nothing, or don't end a round, record nothing more.
+    store.dispatch(play({ type: 'surrender' }))
+    store.dispatch(gameEvent({ type: 'startHand' }))
+    expect(store.getState().game.stats.hands).toBe(1)
+
+    store.dispatch(statsReset())
+    expect(store.getState().game.stats).toMatchObject({ hands: 0, surrenders: 0, net: 0 })
+    expect(phase(store)).toBe(GamePhases.BettinStage) // the game itself is untouched
 })
 
 export {}

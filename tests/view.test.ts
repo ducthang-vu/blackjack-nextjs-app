@@ -17,6 +17,7 @@ test('before the first hand: welcome and Start new hand', () => {
         message: 'Welcome tester. Please, start a new hand!',
         actions: [{ label: 'Start new hand', event: { type: 'startHand' } }],
         pot: null,
+        hint: null,
     })
 })
 
@@ -69,7 +70,7 @@ describe('player\'s turn', () => {
 describe('automatic phases have no buttons', () => {
     test('waiting for the deal', () => {
         const state = transition(atBetting(1000), { type: 'bet', amount: 30 })
-        expect(view(state)).toEqual({ message: 'You have posted $30.', actions: [], pot: 30 })
+        expect(view(state)).toEqual({ message: 'You have posted $30.', actions: [], pot: 30, hint: null })
     })
 
     test('dealer\'s turn, then the pause before the result', () => {
@@ -101,6 +102,7 @@ describe('result', () => {
                 { label: 'Rebet ×2 $40', event: { type: 'startHand', rebet: 2 } },
             ],
             pot: null,
+            hint: null,
         })
     })
 

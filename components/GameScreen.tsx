@@ -1,14 +1,17 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
 import GameBoard from './GameBoard'
 import ActionBar from './ActionBar'
+import StatsPanel from './StatsPanel'
 import { useDealAnimation } from './useDealAnimation'
 
 import { useAppDispatch, useAppSelector } from '../store/store'
 import { gameView, GameAction } from '../game/view'
-import { isAutomaticPhase } from '../game/engine'
+import { isAutomaticPhase, Round } from '../game/engine'
+import { MOVE_LABELS } from '../game/strategy'
 import { GamePhases } from '../game/phases'
 import { startHand, play, autoAdvance } from '../store/actions/GameActions'
+import { statsReset } from '../store/slices/gameSlice'
 import { CARD_CODES } from '../services/deckService'
 import { preloadCardImages } from '../utils/cardImages'
 import { shortcutFor, actionForKey } from '../utils/shortcuts'
@@ -33,7 +36,7 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
     const dispatch = useAppDispatch()
 
     // Message, buttons and pot are worked out from the game state on every render.
-    const { message, actions, pot } = gameView(game, username)
+    const { message, actions, pot, hint } = gameView(game, username)
     const round = game.round
     const { banker, bankerScore, hands } = round
     const playing = [GamePhases.FirstUserAction, GamePhases.UserAction].includes(round.phase)
@@ -44,6 +47,14 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
     const lastMessage = useRef(message)
     if (!dealing) lastMessage.current = message
     const shownMessage = dealing ? lastMessage.current : message
+    // The stats wait for the cards too, so they don't give the result away.
+    const lastStats = useRef(game.stats)
+    if (!dealing) lastStats.current = game.stats
+
+    // The hint is shown on request, for the decision it was asked for: any
+    // change to the round (a move, the next hand) hides it again.
+    const [hintFor, setHintFor] = useState<Round | null>(null)
+    const showHint = () => setHintFor(round)
     const blocked = dealing || game.pending
 
     // Each action sends its event to the game; starting a hand may first fetch a shoe.
@@ -53,15 +64,20 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
     }
 
     // Keyboard shortcuts for the actions on offer (see utils/shortcuts.ts).
-    const current = useRef({ actions, blocked, run })
-    current.current = { actions, blocked, run }
+    const current = useRef({ actions, blocked, run, hint, showHint })
+    current.current = { actions, blocked, run, hint, showHint }
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTypingTarget(e.target)) return
             // Enter on a focused button already clicks it.
             if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) return
-            const { actions, blocked, run } = current.current
+            const { actions, blocked, run, hint, showHint } = current.current
             if (blocked) return
+            if (e.key === '?' && hint) {
+                e.preventDefault()
+                showHint()
+                return
+            }
             const action = actionForKey(e.key, actions)
             if (!action) return
             e.preventDefault()
@@ -104,7 +120,10 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
                 }))}
                 disabled={game.pending}
                 waiting={dealing}
+                hint={hint && hintFor === round ? MOVE_LABELS[hint] : null}
+                onHint={hint ? showHint : undefined}
             />
+            <StatsPanel stats={lastStats.current} onReset={() => dispatch(statsReset())} />
             <style jsx>{`
                 .game {
                     display: flex;

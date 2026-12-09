@@ -53,6 +53,28 @@ test('while cards are dealt the buttons keep their place but are hidden and disa
     expect((container.querySelector('button') as HTMLButtonElement).disabled).toBe(true)
 })
 
+test('Hint shows the suggested move when asked for, and waits for the cards', () => {
+    const onHint = jest.fn()
+    const { rerender } = render(<ActionBar {...base} onHint={onHint} />)
+    const hint = screen.getByRole('button', { name: /Hint/ })
+    expect(hint.getAttribute('aria-keyshortcuts')).toBe('?')
+    fireEvent.click(hint)
+    expect(onHint).toHaveBeenCalledTimes(1)
+
+    rerender(<ActionBar {...base} onHint={onHint} hint="Stand" />)
+    expect(screen.getByRole('status').textContent).toBe('Basic strategy: Stand')
+    expect(screen.queryByRole('button', { name: /Hint/ })).toBeNull() // already shown
+
+    rerender(<ActionBar {...base} onHint={onHint} hint="Stand" waiting />)
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Hint/ })).toBeNull()
+})
+
+test('no Hint button when there is nothing to suggest', () => {
+    render(<ActionBar {...base} />)
+    expect(screen.queryByRole('button', { name: /Hint/ })).toBeNull()
+})
+
 test('buttons are disabled while the game is busy', () => {
     const { container } = render(<ActionBar {...base} disabled buttons={[{ label: 'Hit', onClick: jest.fn() }]} />)
     const row = container.querySelector('.buttons')!

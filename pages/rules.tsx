@@ -28,7 +28,20 @@ export default function Rules() {
                     <li><kbd>1</kbd>–<kbd>5</kbd> bet $10, $20, $30, $40 or $50</li>
                     <li><kbd>Enter</kbd> start a new hand (or start over)</li>
                     <li><kbd>B</kbd> Rebet, <kbd>X</kbd> Rebet ×2: start the next hand with the same bet, or twice it</li>
+                    <li><kbd>?</kbd> Hint</li>
                 </ul>
+
+                <h2>Hints and stats</h2>
+                <p>
+                    On your turn, <strong>Hint</strong> shows the basic-strategy move: the one that loses least
+                    in the long run for your cards against the dealer&apos;s card, worked out for these house rules.
+                    It only suggests; you still choose. Because you can surrender before the dealer draws, it
+                    suggests surrendering more often than the usual charts, for example a hard 16 against a 9.
+                </p>
+                <p>
+                    <strong>Session stats</strong>, under the table, count every hand you play (each split hand
+                    on its own) until you reset them. They are lost when you reload the page.
+                </p>
             </article>
         </Layout>
     )
