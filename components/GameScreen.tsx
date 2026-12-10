@@ -12,6 +12,7 @@ import { MOVE_LABELS } from '../game/strategy'
 import { GamePhases } from '../game/phases'
 import { startHand, play, autoAdvance } from '../store/actions/GameActions'
 import { statsReset } from '../store/slices/gameSlice'
+import { sessionEnded } from '../store/actions/session'
 import { CARD_CODES } from '../services/deckService'
 import { preloadCardImages } from '../utils/cardImages'
 import { shortcutFor, actionForKey } from '../utils/shortcuts'
@@ -21,6 +22,8 @@ import { playSound } from '../utils/sound'
 interface GameProps {
     username: string
 }
+
+const NEW_GAME_WARNING = 'Start a new game? Your name, credit, any bet on the table and your stats will be reset.'
 
 /** Pause before each automatic step: the deal, each dealer card, the result. */
 const AUTOMATIC_STEP_DELAY_MS = 1500
@@ -123,7 +126,13 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
                 hint={hint && hintFor === round ? MOVE_LABELS[hint] : null}
                 onHint={hint ? showHint : undefined}
             />
-            <StatsPanel stats={lastStats.current} onReset={() => dispatch(statsReset())} />
+            <StatsPanel
+                stats={lastStats.current}
+                onReset={() => dispatch(statsReset())}
+                onNewGame={() => {
+                    if (window.confirm(NEW_GAME_WARNING)) dispatch(sessionEnded())
+                }}
+            />
             <style jsx>{`
                 .game {
                     display: flex;
