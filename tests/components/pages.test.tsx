@@ -10,6 +10,7 @@ import MyApp from '../../pages/_app'
 import Document from '../../pages/_document'
 import store from '../../store/store'
 import { setUser } from '../../store/slices/userSlice'
+import { sessionRestored } from '../../store/actions/session'
 import { renderWithStore } from '../dom'
 
 let pathname = '/'
@@ -22,8 +23,10 @@ jest.mock('next/document', () => ({
     NextScript: () => <script id="next-script" />,
 }))
 
-test('home shows sign-in until there is a player, then the game', () => {
-    const { store: s } = renderWithStore(<Home />)
+test('home shows nothing until the saved game is checked, then sign-in until there is a player, then the game', () => {
+    const { store: s, container } = renderWithStore(<Home />)
+    expect(container.querySelector('main')!.textContent).toBe('')
+    act(() => { s.dispatch(sessionRestored(null)) })
     expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy()
     act(() => { s.dispatch(setUser('Thang')) })
     expect(screen.getByText('Thang')).toBeTruthy()
@@ -73,10 +76,12 @@ describe('error page', () => {
     })
 })
 
-test('the app wraps every page in the store', () => {
+test('the app wraps every page in the store, and resumes the saved game once mounted', () => {
     const Page = ({ greeting }: { greeting: string }) => <p>{greeting} {store.getState() ? 'with store' : ''}</p>
-    render(<MyApp Component={Page as any} pageProps={{ greeting: 'Hi' }} router={undefined as any} />)
+    const { unmount } = render(<MyApp Component={Page as any} pageProps={{ greeting: 'Hi' }} router={undefined as any} />)
     expect(screen.getByText('Hi with store')).toBeTruthy()
+    expect(store.getState().user.ready).toBe(true)
+    unmount()
 })
 
 test('the document applies the saved theme before first paint', () => {

@@ -39,8 +39,9 @@ export default function Rules() {
                     suggests surrendering more often than the usual charts, for example a hard 16 against a 9.
                 </p>
                 <p>
-                    <strong>Session stats</strong>, under the table, count every hand you play (each split hand
-                    on its own) until you reset them. They are lost when you reload the page.
+                    The <strong>Session</strong> panel, under the table, counts every hand you play (each split
+                    hand on its own) until you reset the stats. Your game is saved in this browser, so a reload
+                    carries on where you were; <strong>New game</strong> in the same panel starts over.
                 </p>
             </article>
         </Layout>

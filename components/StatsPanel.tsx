@@ -4,6 +4,8 @@ import { SessionStats, winRate } from '../game/stats'
 interface StatsPanelProps {
     stats: SessionStats,
     onReset: () => void,
+    /** Starts again from the sign-in screen (after the player confirms). */
+    onNewGame: () => void,
 }
 
 const money = (amount: number): string =>
@@ -11,8 +13,8 @@ const money = (amount: number): string =>
 
 const signed = (amount: number): string => amount > 0 ? `+${money(amount)}` : money(amount)
 
-/** This session's results, folded away until opened. */
-const StatsPanel = ({ stats, onReset }: StatsPanelProps): React.JSX.Element => {
+/** This session's results and a way to start a new game, folded away until opened. */
+const StatsPanel = ({ stats, onReset, onNewGame }: StatsPanelProps): React.JSX.Element => {
     const rate = winRate(stats)
     const items: [string, string][] = [
         ['Hands', String(stats.hands)],
@@ -29,7 +31,7 @@ const StatsPanel = ({ stats, onReset }: StatsPanelProps): React.JSX.Element => {
     ]
     return (
         <details className="panel stats-panel">
-            <summary>Session stats</summary>
+            <summary>Session</summary>
             <dl className="grid">
                 {items.map(([label, value]) =>
                     <div key={label} className="item">
@@ -38,7 +40,10 @@ const StatsPanel = ({ stats, onReset }: StatsPanelProps): React.JSX.Element => {
                     </div>
                 )}
             </dl>
-            <button type="button" className="btn" onClick={onReset} disabled={!stats.hands}>Reset stats</button>
+            <div className="actions">
+                <button type="button" className="btn" onClick={onReset} disabled={!stats.hands}>Reset stats</button>
+                <button type="button" className="btn" onClick={onNewGame}>New game</button>
+            </div>
             <style jsx>{`
                 .stats-panel {
                     padding: var(--space-3) var(--space-4);
@@ -54,6 +59,12 @@ const StatsPanel = ({ stats, onReset }: StatsPanelProps): React.JSX.Element => {
                     display: grid;
                     grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
                     gap: var(--space-3);
+                }
+
+                .actions {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: var(--space-2);
                 }
 
                 dt {

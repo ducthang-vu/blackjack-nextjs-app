@@ -8,6 +8,7 @@ import { createAction, UnknownAction } from '@reduxjs/toolkit'
 import { GameState, GameEvent, initialGameState, transition } from '../../game/engine'
 import { GamePhases } from '../../game/phases'
 import { SessionStats, emptyStats, recordRound } from '../../game/stats'
+import { sessionRestored, sessionEnded } from '../actions/session'
 
 interface GameSliceState extends GameState {
     /** True while a new shoe is being fetched; player actions are ignored meanwhile. */
@@ -34,6 +35,9 @@ function gameReducer(state: GameSliceState = initialState, action: UnknownAction
     if (requestStarted.match(action)) return { ...state, pending: true }
     if (requestFinished.match(action)) return { ...state, pending: false }
     if (statsReset.match(action)) return { ...state, stats: emptyStats() }
+    // A saved game resumes where it was; a fetch that was under way is not part of it.
+    if (sessionRestored.match(action)) return action.payload ? { ...action.payload.game, stats: action.payload.stats, pending: false } : state
+    if (sessionEnded.match(action)) return initialState
     return state
 }
 

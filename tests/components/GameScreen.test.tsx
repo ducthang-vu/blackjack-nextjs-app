@@ -172,3 +172,17 @@ test('session stats update once the cards are face up, and can be reset', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Reset stats' }))
     expect(stat('Hands')).toBe('0')
 })
+
+test('New game asks first, then starts again from the sign-in screen', () => {
+    const store = dealt()
+    advance(1100)
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    fireEvent.click(screen.getByRole('button', { name: 'New game', hidden: true }))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Start a new game?'))
+    expect(store.getState().user.username).toBe('tester') // cancelled
+    fireEvent.click(screen.getByRole('button', { name: 'New game', hidden: true }))
+    expect(store.getState().user.username).toBeNull()
+    expect(store.getState().game.credits).toBe(1000)
+    expect(phase(store)).toBe(GamePhases.PreGame)
+    confirm.mockRestore()
+})
