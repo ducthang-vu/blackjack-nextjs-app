@@ -47,6 +47,11 @@ test('the header marks the current page; the footer credits the author', () => {
     expect(github.getAttribute('target')).toBe('_blank')
     expect(github.getAttribute('rel')).toBe('noopener noreferrer')
     expect(github.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
+    const linkedin = screen.getByRole('link', { name: 'LinkedIn' })
+    expect(linkedin.getAttribute('href')).toBe('https://www.linkedin.com/in/ducthangvu/')
+    expect(linkedin.getAttribute('target')).toBe('_blank')
+    expect(linkedin.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(linkedin.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
     pathname = '/'
 })
 
