@@ -42,6 +42,11 @@ test('the header marks the current page; the footer credits the author', () => {
     const play = screen.getByRole('link', { name: 'Play' })
     expect(play.hasAttribute('aria-current')).toBe(false)
     expect(screen.getByText('Made by Thang, 09/2020')).toBeTruthy()
+    const github = screen.getByRole('link', { name: 'GitHub' })
+    expect(github.getAttribute('href')).toBe('https://github.com/ducthang-vu')
+    expect(github.getAttribute('target')).toBe('_blank')
+    expect(github.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(github.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
     pathname = '/'
 })
 
