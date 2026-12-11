@@ -2,8 +2,8 @@ import { gameView } from '../game/view'
 import { transition, initialGameState, automaticEvent, GameState } from '../game/engine'
 import { run, atBetting, dealt } from './helpers'
 
-const view = (state: GameState) => gameView(state, 'tester')
-const labels = (state: GameState) => view(state).actions.map(action => action.label)
+const view = (state: GameState, staged = 0) => gameView(state, 'tester', staged)
+const labels = (state: GameState, staged = 0) => view(state, staged).actions.map(action => action.label)
 
 /** Plays the automatic steps, as the timer would. */
 const playOut = (state: GameState) => {
@@ -12,31 +12,46 @@ const playOut = (state: GameState) => {
     return next
 }
 
-test('before the first hand: welcome and Start new hand', () => {
+test('before the first hand: welcome, chips to bet with and no buttons', () => {
     expect(view(initialGameState(1000))).toEqual({
-        message: 'Welcome tester. Please, start a new hand!',
-        actions: [{ label: 'Start new hand', event: { type: 'startHand' } }],
+        message: 'Welcome tester. Click your chips to place a bet.',
+        actions: [],
         pot: null,
+        betting: true,
         hint: null,
     })
 })
 
-describe('betting', () => {
-    test('offers every bet the player can afford', () => {
-        const state = atBetting(1000)
-        expect(view(state).message).toBe('tester, make your bet')
-        expect(labels(state)).toEqual(['$10', '$20', '$30', '$40', '$50'])
-        expect(view(state).actions[1].event).toEqual({ type: 'bet', amount: 20 })
+describe('betting with chips', () => {
+    test('with chips on the circle: their total as the bet, and Deal', () => {
+        expect(view(initialGameState(1000), 60)).toEqual({
+            message: 'Your bet: $60. Add chips, or deal.',
+            actions: [{ label: 'Deal $60', event: { type: 'bet', amount: 60 } }],
+            pot: 60,
+            betting: true,
+            hint: null,
+        })
     })
 
-    test('hides bets above the player\'s credit', () => {
-        expect(labels(atBetting(25))).toEqual(['$10', '$20'])
+    test('while betting (a hand started from an earlier version): make your bet, then Deal', () => {
+        const state = atBetting(1000)
+        expect(view(state)).toMatchObject({ message: 'tester, make your bet', actions: [], betting: true })
+        expect(labels(state, 10)).toEqual(['Deal $10'])
     })
 
     test('offers to start over when the minimum bet is out of reach', () => {
-        const state = atBetting(5)
-        expect(view(state).message).toBe('You don\'t have enough credit for the minimum bet of $10.')
-        expect(view(state).actions).toEqual([{ label: 'Start over with $1000', event: { type: 'newGame', credits: 1000 } }])
+        const startOver = [{ label: 'Start over with $1000', event: { type: 'newGame', credits: 1000 } }]
+        for (const state of [atBetting(5), initialGameState(5)]) {
+            expect(view(state)).toMatchObject({
+                message: 'You don\'t have enough credit for the minimum bet of $10.',
+                actions: startOver,
+                betting: false,
+            })
+        }
+    })
+
+    test('no chips during a hand', () => {
+        expect(view(dealt({ player: ['10', '6'], dealer: '9' }), 50)).toMatchObject({ betting: false, pot: 20 })
     })
 })
 
@@ -70,7 +85,7 @@ describe('player\'s turn', () => {
 describe('automatic phases have no buttons', () => {
     test('waiting for the deal', () => {
         const state = transition(atBetting(1000), { type: 'bet', amount: 30 })
-        expect(view(state)).toEqual({ message: 'You have posted $30.', actions: [], pot: 30, hint: null })
+        expect(view(state)).toEqual({ message: 'You have posted $30.', actions: [], pot: 30, betting: false, hint: null })
     })
 
     test('dealer\'s turn, then the pause before the result', () => {
@@ -92,18 +107,20 @@ describe('automatic phases have no buttons', () => {
 })
 
 describe('result', () => {
-    test('a win, with Start new hand, the rebets and no pot', () => {
+    test('a win, with the rebets, chips for the next bet and no pot', () => {
         const state = playOut(run(dealt({ player: ['10', '9'], dealer: '6', next: ['10', '2'] }), { type: 'stand' }))
         expect(view(state)).toEqual({
             message: 'You have been awarded $40, congratulations!',
             actions: [
-                { label: 'Start new hand', event: { type: 'startHand' } },
                 { label: 'Rebet $20', event: { type: 'startHand', rebet: 1 } },
                 { label: 'Rebet ×2 $40', event: { type: 'startHand', rebet: 2 } },
             ],
             pot: null,
+            betting: true,
             hint: null,
         })
+        // Chips put down for the next hand replace the rebets with Deal.
+        expect(labels(state, 100)).toEqual(['Deal $100'])
     })
 
     test('blackjack, tie, loss and surrender messages', () => {

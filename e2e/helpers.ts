@@ -1,6 +1,7 @@
 import { Page, expect } from '@playwright/test'
 import { CARD_CODES } from '../services/deckService'
 import { SHOE_DECKS, BURN_CARDS } from '../game/engine'
+import { CHIP_VALUES } from '../utils/betting'
 
 /**
  * Makes the next shoe deal `codes` first (after the 20-card burn), e.g.
@@ -67,7 +68,7 @@ async function signIn(page: Page, name = 'Thang') {
     await page.goto('/')
     await page.getByLabel('Your name').fill(name)
     await page.getByRole('button', { name: 'Play' }).click()
-    await expect(page.locator('.message')).toHaveText(`Welcome ${name}. Please, start a new hand!`)
+    await expect(page.locator('.message')).toHaveText(`Welcome ${name}. Click your chips to place a bet.`)
 }
 
 /** Waits until the cards just dealt are face up and the moves (or the next hand) are offered. */
@@ -75,10 +76,26 @@ async function movesReady(page: Page) {
     await expect(page.locator('.buttons:not(.buttons--waiting) button:enabled').first()).toBeVisible({ timeout: 10_000 })
 }
 
-/** Starts a hand and bets, then waits until the moves are offered (or the hand is over). */
+/** The stack of the player's chips of `value`. */
+const chip = (page: Page, value: number) => page.getByRole('button', { name: `Bet $${value}`, exact: true })
+
+/** Puts chips worth `amount` on the circle, using the largest chips the player has, and deals. */
+async function bet(page: Page, amount = 20) {
+    let rest = amount
+    while (rest > 0) {
+        const values = [...CHIP_VALUES].reverse().filter(value => value <= rest)
+        const enabled = await Promise.all(values.map(value => chip(page, value).isEnabled()))
+        const value = values[enabled.indexOf(true)]
+        if (value === undefined) throw new Error(`No chip to make up $${rest} of a $${amount} bet`)
+        await chip(page, value).click()
+        rest -= value
+    }
+    await page.getByRole('button', { name: new RegExp(`Deal \\$${amount}`) }).click()
+}
+
+/** Bets and deals, then waits until the moves are offered (or the hand is over). */
 async function betAndDeal(page: Page, amount = 20) {
-    await page.getByRole('button', { name: /Start new hand/ }).click()
-    await page.getByRole('button', { name: new RegExp(`\\$${amount}`) }).click()
+    await bet(page, amount)
     // The message keeps "You have posted…" until the dealt cards are face up.
     await expect(page.locator('.message')).not.toHaveText(`You have posted $${amount}.`, { timeout: 10_000 })
     await movesReady(page)
@@ -96,4 +113,4 @@ const cardPositions = (page: Page) => page.evaluate(() => {
     return { dealer: positions("Dealer's cards"), you: positions('Your cards') }
 })
 
-export { stackShoe, blockOutsideRequests, collectErrors, signIn, betAndDeal, movesReady, message, credit, yourCards, dealerCards, cardPositions }
+export { stackShoe, blockOutsideRequests, collectErrors, signIn, chip, bet, betAndDeal, movesReady, message, credit, yourCards, dealerCards, cardPositions }

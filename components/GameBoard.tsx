@@ -24,6 +24,10 @@ interface GameBoardProps {
     active: number|null,
     /** Deal animation delays for each card (see useDealAnimation). */
     delays: DealDelays,
+    /** The bet circle, shown in the middle of the table. */
+    betSpot?: React.ReactNode,
+    /** The player's chips, shown in front of their cards. */
+    rack?: React.ReactNode,
 }
 
 /** A split hand's result: what it won, or what came back. */
@@ -165,17 +169,21 @@ const GameBoard = (
         bankerScore,
         playerHands,
         active,
-        delays
+        delays,
+        betSpot,
+        rack,
     }:GameBoardProps):React.JSX.Element => {
     const split = playerHands.length > 1
 
     return (
             <section className={`GameBoardComponent panel${split ? ' GameBoardComponent--split' : ''}`} aria-label="Table">
                 {playerHands.length ?
-                    <div className="hands">
-                        <Hand label="Dealer" cardsLabel="Dealer's cards" cards={bankerCards} score={bankerScore} delays={delays.banker} />
+                    <>
+                        <div className="area-dealer">
+                            <Hand label="Dealer" cardsLabel="Dealer's cards" cards={bankerCards} score={bankerScore} delays={delays.banker} />
+                        </div>
                         {split ?
-                            <div className="player-hands">
+                            <div className="area-player player-hands">
                                 {playerHands.map((hand, index) =>
                                     <Hand
                                         key={index}
@@ -189,14 +197,21 @@ const GameBoard = (
                                     />
                                 )}
                             </div> :
-                            <Hand label="You" cardsLabel="Your cards" cards={playerHands[0].cards} score={playerHands[0].score} delays={delays.player[0]} />
+                            <div className="area-player">
+                                <Hand label="You" cardsLabel="Your cards" cards={playerHands[0].cards} score={playerHands[0].score} delays={delays.player[0]} />
+                            </div>
                         }
-                    </div> :
+                    </> :
                     <div className="empty">
                         <p className="empty__title">No cards on the table</p>
-                        <p className="empty__text">Start a hand and place a bet to deal.</p>
+                        <p className="empty__text">Put chips on the circle, then deal.</p>
                     </div>
                 }
+                {/* The bet sits in the middle of the table; the player's chips in front of their cards. */}
+                <div className="betting">
+                    <div className="area-bet">{betSpot}</div>
+                    <div className="area-rack">{rack}</div>
+                </div>
                 <p className="house-rules">Blackjack pays 3 to 2 · Dealer stands on all 17s</p>
                 <style jsx>{`
                     .GameBoardComponent {
@@ -209,17 +224,35 @@ const GameBoard = (
                         --stack-reserve: calc(var(--card-height) + 3 * var(--stack-dy));
                         position: relative;
                         padding: var(--space-5);
-                        display: flex;
-                        flex-direction: column;
-                        gap: var(--space-5);
-                        /* Two reserved hands, their labels, and the house rules: as tall as a dealt table. */
-                        min-height: calc(2 * var(--stack-reserve) + 190px);
+                        display: grid;
+                        grid-template-columns: minmax(0, 1fr);
+                        grid-template-areas: "dealer" "bet" "player" "rack" "rules";
+                        /* Each hand's row keeps room for its label and a four-card cascade, so nothing
+                           moves when the cards are dealt: the bet and the chips stay where they are. */
+                        --hand-row: calc(var(--stack-reserve) + 32px);
+                        grid-template-rows: minmax(var(--hand-row), auto) auto minmax(var(--hand-row), auto) auto auto;
+                        gap: var(--space-4);
                     }
 
-                    .hands {
-                        display: flex;
-                        flex-direction: column;
-                        gap: var(--space-5);
+                    .area-dealer {
+                        grid-area: dealer;
+                    }
+
+                    .area-player {
+                        grid-area: player;
+                    }
+
+                    /* On a desktop the bet and the chips are rows of the table of their own. */
+                    .betting {
+                        display: contents;
+                    }
+
+                    .area-bet {
+                        grid-area: bet;
+                    }
+
+                    .area-rack {
+                        grid-area: rack;
                     }
 
                     /* After a split: the two hands side by side, each with room for its cascade. */
@@ -239,8 +272,10 @@ const GameBoard = (
                         box-shadow: 0 0 0 2px var(--accent);
                     }
 
+                    /* Before the first deal the message sits where the dealer's cards will be. */
                     .empty {
-                        flex: 1;
+                        grid-area: dealer;
+                        align-self: center;
                         display: flex;
                         flex-direction: column;
                         align-items: center;
@@ -259,38 +294,46 @@ const GameBoard = (
                     }
 
                     .house-rules {
-                        margin-top: auto;
+                        grid-area: rules;
+                        align-self: end;
                         font-size: 13px;
                         text-align: center;
                     }
 
                     /* Phones are narrow but short: the two hands sit side by side, so neither
-                       can push the other down and the table plus action bar fit on one screen. */
+                       can push the other down, and the bet and the chips share one row below. */
                     @media (max-width: 640px) {
                         .GameBoardComponent {
                             --card-height: 100px;
-                            padding: var(--space-4);
+                            padding: var(--space-3) var(--space-4);
+                            grid-template-columns: repeat(2, minmax(0, 1fr));
+                            grid-template-areas: "dealer player" "betting betting";
+                            grid-template-rows: minmax(var(--hand-row), auto) auto;
+                            column-gap: var(--space-3);
+                            row-gap: var(--space-3);
+                        }
+
+                        .betting {
+                            grid-area: betting;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
                             gap: var(--space-4);
-                            min-height: calc(var(--stack-reserve) + 110px);
                         }
 
-                        .hands {
-                            flex-direction: row;
-                            gap: var(--space-3);
+                        .empty {
+                            grid-area: 1 / 1 / 2 / -1;
                         }
 
-                        .hands > :global(*) {
-                            flex: 1;
-                            min-width: 0;
+                        /* On a phone the house rules are on the Rules page only. */
+                        .house-rules {
+                            display: none;
                         }
 
                         /* Three cascades in a row: smaller cards so they fit. */
                         .GameBoardComponent--split {
                             --card-height: 76px;
-                        }
-
-                        .GameBoardComponent--split .hands > :global(.player-hands) {
-                            flex: 2;
+                            grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
                         }
 
                         .player-hands {

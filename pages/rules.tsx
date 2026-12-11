@@ -11,6 +11,7 @@ export default function Rules() {
                     with these house rules:
                 </p>
                 <ul>
+                    <li>You bet with chips of $10, $50, $100 and $500: click your chips to put them on the circle, then deal. The minimum bet is $10.</li>
                     <li>Blackjack pays 3 to 2.</li>
                     <li>The dealer is dealt a single card at first, and draws the rest after you have played.</li>
                     <li>You can double down on a first-two-card total of 10 or 11.</li>
@@ -25,8 +26,8 @@ export default function Rules() {
                 <h2>Keyboard</h2>
                 <ul>
                     <li><kbd>H</kbd> Hit, <kbd>S</kbd> Stand, <kbd>D</kbd> Double Down, <kbd>P</kbd> Split, <kbd>R</kbd> Surrender</li>
-                    <li><kbd>1</kbd>–<kbd>5</kbd> bet $10, $20, $30, $40 or $50</li>
-                    <li><kbd>Enter</kbd> start a new hand (or start over)</li>
+                    <li><kbd>1</kbd>–<kbd>4</kbd> put a $10, $50, $100 or $500 chip on the circle, <kbd>Backspace</kbd> take your chips back</li>
+                    <li><kbd>Enter</kbd> deal (or start over)</li>
                     <li><kbd>B</kbd> Rebet, <kbd>X</kbd> Rebet ×2: start the next hand with the same bet, or twice it</li>
                     <li><kbd>?</kbd> Hint</li>
                 </ul>

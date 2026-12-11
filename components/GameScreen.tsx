@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 
 import GameBoard from './GameBoard'
 import ActionBar from './ActionBar'
+import BetSpot from './BetSpot'
+import ChipRack from './ChipRack'
 import StatsPanel from './StatsPanel'
 import { useDealAnimation } from './useDealAnimation'
 
@@ -10,12 +12,13 @@ import { gameView, GameAction } from '../game/view'
 import { isAutomaticPhase, Round } from '../game/engine'
 import { MOVE_LABELS } from '../game/strategy'
 import { GamePhases } from '../game/phases'
-import { startHand, play, autoAdvance } from '../store/actions/GameActions'
+import { startHand, placeBet, play, autoAdvance } from '../store/actions/GameActions'
 import { statsReset } from '../store/slices/gameSlice'
 import { sessionEnded } from '../store/actions/session'
 import { CARD_CODES } from '../services/deckService'
 import { preloadCardImages } from '../utils/cardImages'
-import { shortcutFor, actionForKey } from '../utils/shortcuts'
+import { shortcutFor, actionForKey, chipForKey } from '../utils/shortcuts'
+import { hasChip } from '../utils/chips'
 import { playSound } from '../utils/sound'
 
 
@@ -38,8 +41,15 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
     const game = useAppSelector(state => state.game)
     const dispatch = useAppDispatch()
 
+    // The chips the player has put on the circle for the next bet. They leave the
+    // player's credit only when the hand is dealt, so they can still be taken back.
+    const [staged, setStaged] = useState<number[]>([])
+    const stagedTotal = staged.reduce((sum, value) => sum + value, 0)
+
     // Message, buttons and pot are worked out from the game state on every render.
-    const { message, actions, pot, hint } = gameView(game, username)
+    const { message, actions, pot, hint, betting } = gameView(game, username, stagedTotal)
+    if (!betting && staged.length) setStaged([]) // the bet was placed (or can't be any more)
+    const available = game.credits - stagedTotal
     const round = game.round
     const { banker, bankerScore, hands } = round
     const playing = [GamePhases.FirstUserAction, GamePhases.UserAction].includes(round.phase)
@@ -59,26 +69,51 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
     const [hintFor, setHintFor] = useState<Round | null>(null)
     const showHint = () => setHintFor(round)
     const blocked = dealing || game.pending
+    const canBet = betting && !blocked
 
-    // Each action sends its event to the game; starting a hand may first fetch a shoe.
+    // Chips slide to the bet from the stack clicked, or else from the player's chips.
+    const rackRef = useRef<HTMLDivElement>(null)
+    const chipSource = useRef<HTMLElement | null>(null)
+    const putChip = (value: number, from: HTMLElement | null = null) => {
+        if (!canBet || !hasChip(available, value)) return
+        chipSource.current = from
+        playSound('chip')
+        setStaged([...staged, value])
+    }
+    const takeBack = () => setStaged([])
+
+    // Each action sends its event to the game; starting a hand may first fetch a shoe,
+    // and dealing places the chips on the circle as the bet.
     const run = ({ event }: GameAction) => {
-        if (event.type === 'bet' || (event.type === 'startHand' && event.rebet)) playSound('chip')
-        dispatch(event.type === 'startHand' ? startHand(event.rebet) : play(event))
+        chipSource.current = null
+        if (event.type === 'startHand' && event.rebet) playSound('chip')
+        dispatch(event.type === 'startHand' ? startHand(event.rebet) : event.type === 'bet' ? placeBet(event.amount) : play(event))
     }
 
-    // Keyboard shortcuts for the actions on offer (see utils/shortcuts.ts).
-    const current = useRef({ actions, blocked, run, hint, showHint })
-    current.current = { actions, blocked, run, hint, showHint }
+    // Keyboard shortcuts for the actions on offer and the chips (see utils/shortcuts.ts).
+    const current = useRef({ actions, blocked, run, hint, showHint, putChip, takeBack, staged })
+    current.current = { actions, blocked, run, hint, showHint, putChip, takeBack, staged }
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTypingTarget(e.target)) return
             // Enter on a focused button already clicks it.
             if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) return
-            const { actions, blocked, run, hint, showHint } = current.current
+            const { actions, blocked, run, hint, showHint, putChip, takeBack, staged } = current.current
             if (blocked) return
             if (e.key === '?' && hint) {
                 e.preventDefault()
                 showHint()
+                return
+            }
+            const chip = chipForKey(e.key)
+            if (chip !== undefined) {
+                e.preventDefault()
+                putChip(chip)
+                return
+            }
+            if (e.key === 'Backspace' && staged.length) {
+                e.preventDefault()
+                takeBack()
                 return
             }
             const action = actionForKey(e.key, actions)
@@ -110,10 +145,22 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
                 playerHands={hands}
                 active={playing ? round.active : null}
                 delays={delays}
+                betSpot={
+                    <BetSpot
+                        amount={pot}
+                        source={() => chipSource.current ?? rackRef.current}
+                        onClear={staged.length && canBet ? takeBack : undefined}
+                    />
+                }
+                rack={
+                    <div ref={rackRef}>
+                        <ChipRack available={available} enabled={canBet} onChip={putChip} />
+                    </div>
+                }
             />
             <ActionBar
                 username={username}
-                credits={game.credits}
+                credits={available}
                 pot={pot}
                 message={shownMessage}
                 buttons={actions.map(action => ({

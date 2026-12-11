@@ -68,14 +68,14 @@ describe('engine', () => {
 })
 
 describe('view', () => {
-    test('after a hand: Start new hand, Rebet and Rebet ×2 when affordable', () => {
-        expect(labels(afterHand())).toEqual(['Start new hand', 'Rebet $20', 'Rebet ×2 $40'])
-        expect(labels(afterHand(55, 30))).toEqual(['Start new hand', 'Rebet $30']) // 40 left: not 60
-        expect(labels(afterHand(50, 40))).toEqual(['Start new hand']) // 30 left
+    test('after a hand: Rebet and Rebet ×2 when affordable', () => {
+        expect(labels(afterHand())).toEqual(['Rebet $20', 'Rebet ×2 $40'])
+        expect(labels(afterHand(55, 30))).toEqual(['Rebet $30']) // 40 left: not 60
+        expect(labels(afterHand(50, 40))).toEqual([]) // 30 left
     })
 
     test('no rebet before the first hand', () => {
-        expect(labels(initialGameState(1000))).toEqual(['Start new hand'])
+        expect(labels(initialGameState(1000))).toEqual([])
     })
 })
 
