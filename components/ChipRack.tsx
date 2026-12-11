@@ -51,6 +51,8 @@ const ChipRack = ({ available, enabled, onChip }: ChipRackProps): React.JSX.Elem
                 --chip-lift: 4px;
                 display: flex;
                 justify-content: center;
+                /* Stacks stand on a common baseline, so short ones sit low, not hang from the top. */
+                align-items: flex-end;
                 gap: var(--space-3);
             }
 

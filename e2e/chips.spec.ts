@@ -64,3 +64,10 @@ test('the circle sits between the dealer and you, your chips in front of your ca
         expect(after.rack.top).toBeGreaterThan(you.bottom)
     }
 })
+
+test('your chip stacks stand on a common baseline, whatever their height', async ({ page }) => {
+    await signIn(page)
+    const bottoms = await page.locator('.pile').evaluateAll(piles => piles.map(pile => Math.round(pile.getBoundingClientRect().bottom)))
+    expect(bottoms).toHaveLength(4)
+    expect(new Set(bottoms).size).toBe(1)
+})
