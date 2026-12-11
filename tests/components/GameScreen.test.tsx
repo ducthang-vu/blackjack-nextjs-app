@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers())
 
 const message = () => document.querySelector('.message')!.textContent
-const buttons = () => Array.from(document.querySelectorAll('.action-bar .buttons button')) as HTMLButtonElement[]
+const buttons = () => Array.from(document.querySelectorAll('.buttons button')) as HTMLButtonElement[]
 const labels = () => buttons().map(b => b.firstChild!.textContent)
 const waiting = () => document.querySelector('.buttons')!.classList.contains('buttons--waiting')
 const phase = (store: Store) => store.getState().game.round.phase

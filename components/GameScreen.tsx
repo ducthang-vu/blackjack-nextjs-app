@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 
 import GameBoard from './GameBoard'
 import ActionBar from './ActionBar'
+import MoveButtons from './MoveButtons'
 import BetSpot from './BetSpot'
 import ChipRack from './ChipRack'
 import StatsPanel from './StatsPanel'
@@ -157,18 +158,23 @@ const Game = ({ username }:GameProps): React.JSX.Element => {
                         <ChipRack available={available} enabled={canBet} onChip={putChip} />
                     </div>
                 }
+                moves={
+                    <MoveButtons
+                        buttons={actions.map(action => ({
+                            label: action.label,
+                            onClick: () => run(action),
+                            shortcut: shortcutFor(action.event),
+                        }))}
+                        disabled={game.pending}
+                        waiting={dealing}
+                    />
+                }
             />
             <ActionBar
                 username={username}
                 credits={available}
                 pot={pot}
                 message={shownMessage}
-                buttons={actions.map(action => ({
-                    label: action.label,
-                    onClick: () => run(action),
-                    shortcut: shortcutFor(action.event),
-                }))}
-                disabled={game.pending}
                 waiting={dealing}
                 hint={hint && hintFor === round ? MOVE_LABELS[hint] : null}
                 onHint={hint ? showHint : undefined}

@@ -28,6 +28,8 @@ interface GameBoardProps {
     betSpot?: React.ReactNode,
     /** The player's chips, shown in front of their cards. */
     rack?: React.ReactNode,
+    /** The player's moves, shown next to their chips. */
+    moves?: React.ReactNode,
 }
 
 /** A split hand's result: what it won, or what came back. */
@@ -172,6 +174,7 @@ const GameBoard = (
         delays,
         betSpot,
         rack,
+        moves,
     }:GameBoardProps):React.JSX.Element => {
     const split = playerHands.length > 1
 
@@ -210,7 +213,10 @@ const GameBoard = (
                 {/* The bet sits in the middle of the table; the player's chips in front of their cards. */}
                 <div className="betting">
                     <div className="area-bet">{betSpot}</div>
-                    <div className="area-rack">{rack}</div>
+                    <div className="controls">
+                        <div className="area-rack">{rack}</div>
+                        <div className="area-moves">{moves}</div>
+                    </div>
                 </div>
                 <p className="house-rules">Blackjack pays 3 to 2 · Dealer stands on all 17s</p>
                 <style jsx>{`
@@ -251,8 +257,29 @@ const GameBoard = (
                         grid-area: bet;
                     }
 
-                    .area-rack {
+                    /* The chips and the moves side by side, in front of the player's cards. */
+                    /* The chips end at the middle of the table and the moves start there, so neither
+                       moves the other: Deal turning into Hit / Stand doesn't shift the chips. */
+                    .controls {
                         grid-area: rack;
+                        display: grid;
+                        grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+                        gap: var(--space-5);
+                    }
+
+                    /* The chips keep their place at the top of the row, even if the moves need two lines. */
+                    .area-rack {
+                        justify-self: end;
+                        align-self: start;
+                    }
+
+                    .area-moves {
+                        justify-self: start;
+                        align-self: center;
+                    }
+
+                    .area-moves :global(.buttons) {
+                        justify-content: flex-start;
                     }
 
                     /* After a split: the two hands side by side, each with room for its cascade. */
@@ -313,12 +340,27 @@ const GameBoard = (
                             row-gap: var(--space-3);
                         }
 
+                        /* The bet and the chips in a row, the moves full width below them. */
                         .betting {
                             grid-area: betting;
                             display: flex;
+                            flex-wrap: wrap;
                             align-items: center;
                             justify-content: center;
-                            gap: var(--space-4);
+                            gap: var(--space-2) var(--space-4);
+                        }
+
+                        .controls {
+                            display: contents;
+                        }
+
+                        .area-rack {
+                            align-self: auto;
+                        }
+
+                        .area-moves {
+                            flex-basis: 100%;
+                            justify-self: auto;
                         }
 
                         .empty {
