@@ -3,7 +3,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import userReducer from '../store/slices/userSlice'
 import gameReducer, { gameEvent, requestStarted, statsReset } from '../store/slices/gameSlice'
-import { startHand, play, autoAdvance } from '../store/actions/GameActions'
+import { startHand, placeBet, play, autoAdvance } from '../store/actions/GameActions'
 import { newDeckDraw } from '../services/deckService'
 import { BURN_CARDS, SHOE_SIZE } from '../game/engine'
 import { GamePhases } from '../game/phases'
@@ -27,6 +27,33 @@ const phase = (store: Store) => store.getState().game.round.phase
 const fullShoe = () => ({ success: true, deck_id: 'abc', remaining: 0, cards: makeCards(...Array(SHOE_SIZE).fill('3')) })
 
 beforeEach(() => mockedDraw.mockReset())
+
+describe('placing the chips as a bet', () => {
+    test('between hands, it starts the hand (fetching a shoe) with the bet placed', async () => {
+        mockedDraw.mockResolvedValue(fullShoe())
+        const store = makeStore()
+        await store.dispatch(placeBet(60))
+        expect(phase(store)).toBe(GamePhases.InitialDraw)
+        expect(store.getState().game.round.bet).toBe(60)
+        expect(store.getState().game.credits).toBe(940)
+    })
+
+    test('while betting, it bets at once', async () => {
+        const store = makeStore()
+        store.dispatch(gameEvent({ type: 'startHand', shoe: shoeOf() }))
+        await store.dispatch(placeBet(10))
+        expect(phase(store)).toBe(GamePhases.InitialDraw)
+        expect(mockedDraw).not.toHaveBeenCalled()
+    })
+
+    test('a bet that is not made of chips, or not affordable, starts nothing', async () => {
+        const store = makeStore()
+        await store.dispatch(placeBet(25))
+        await store.dispatch(placeBet(2000))
+        expect(phase(store)).toBe(GamePhases.PreGame)
+        expect(mockedDraw).not.toHaveBeenCalled()
+    })
+})
 
 describe('starting a hand', () => {
     test('the first hand gets a whole 6-deck shoe in one call', async () => {

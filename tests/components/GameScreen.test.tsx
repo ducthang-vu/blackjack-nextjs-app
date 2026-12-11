@@ -5,7 +5,9 @@ import GameScreen from '../../components/GameScreen'
 import { requestStarted } from '../../store/slices/gameSlice'
 import { GamePhases } from '../../game/phases'
 import { playSound } from '../../utils/sound'
-import { renderWithStore, bettingStore, removeMatchMedia, Store } from '../dom'
+import { renderWithStore, bettingStore, removeMatchMedia, mockReducedMotion, makeStore, Store } from '../dom'
+import { setUser } from '../../store/slices/userSlice'
+import { gameEvent } from '../../store/slices/gameSlice'
 
 jest.mock('../../utils/sound', () => ({ playSound: jest.fn() }))
 
@@ -23,15 +25,99 @@ const phase = (store: Store) => store.getState().game.round.phase
 const advance = (ms: number) => act(() => { jest.advanceTimersByTime(ms) })
 const key = (k: string, init: KeyboardEventInit = {}, target: Window | Element = window) =>
     act(() => { fireEvent.keyDown(target, { key: k, ...init }) })
+const chip = (value: number) => screen.getByRole('button', { name: `Bet $${value}` }) as HTMLButtonElement
+const credit = () => document.querySelectorAll('.stat dd')[1].textContent
+const onCircle = () => screen.getByRole('group', { name: 'Bet on the table' }).querySelector('.amount')!.textContent
 
-/** You: 10 + 6 = 16, dealer shows 9; the next cards are 2, 10, 9. */
+/** You: 10 + 6 = 16, dealer shows 9; the next cards are 2, 10, 9. Bets two $10 chips. */
 function dealt() {
     const store = bettingStore(1000, '2', '10', '9', '6', '2', '10', '9')
     renderWithStore(<GameScreen username="tester" />, store)
-    fireEvent.click(screen.getByRole('button', { name: /\$20/ }))
+    fireEvent.click(chip(10))
+    fireEvent.click(chip(10))
+    fireEvent.click(screen.getByRole('button', { name: /Deal \$20/ }))
     advance(1500) // the deal
     return store
 }
+
+test('chips go on the circle with a chip sound, come off the credit shown, and Deal bets them', () => {
+    const store = bettingStore(1000)
+    renderWithStore(<GameScreen username="tester" />, store)
+    expect(onCircle()).toBe('Place your bet')
+    expect(labels()).toEqual([])
+    fireEvent.click(chip(50))
+    fireEvent.click(chip(10))
+    expect(playSound).toHaveBeenCalledWith('chip')
+    expect(onCircle()).toBe('$60')
+    expect(credit()).toBe('$940')
+    expect(message()).toBe('Your bet: $60. Add chips, or deal.')
+    expect(store.getState().game.credits).toBe(1000) // not staked until the deal
+    expect(labels()).toEqual(['Deal $60'])
+    fireEvent.click(screen.getByRole('button', { name: /Deal \$60/ }))
+    expect(store.getState().game.round.bet).toBe(60)
+    expect(store.getState().game.credits).toBe(940)
+    expect(phase(store)).toBe(GamePhases.InitialDraw)
+})
+
+test('the chips can be taken back before the deal, with the × or Backspace', () => {
+    renderWithStore(<GameScreen username="tester" />, bettingStore(1000))
+    fireEvent.click(chip(100))
+    fireEvent.click(screen.getByRole('button', { name: 'Take back your chips' }))
+    expect(onCircle()).toBe('Place your bet')
+    expect(credit()).toBe('$1,000')
+    key('3')
+    key('1')
+    expect(onCircle()).toBe('$110')
+    key('Backspace')
+    expect(onCircle()).toBe('Place your bet')
+    key('Backspace') // nothing to take back
+    expect(screen.queryByRole('button', { name: 'Take back your chips' })).toBeNull()
+})
+
+test('only chips the player has can be bet: none of a value, or not enough credit', () => {
+    const store = bettingStore(60) // one $50 and one $10
+    renderWithStore(<GameScreen username="tester" />, store)
+    expect([10, 50, 100, 500].map(value => chip(value).disabled)).toEqual([false, false, true, true])
+    key('3') // no $100 chip
+    fireEvent.click(chip(50))
+    fireEvent.click(chip(50)) // only one
+    key('2')
+    expect(onCircle()).toBe('$50')
+    fireEvent.click(chip(10))
+    expect(chip(10).disabled).toBe(true) // all in
+    expect(labels()).toEqual(['Deal $60'])
+})
+
+test('between hands, chips start the next hand when dealt', async () => {
+    const store = makeStore()
+    store.dispatch(setUser('tester'))
+    store.dispatch(gameEvent({ type: 'newGame', credits: 1000 }))
+    renderWithStore(<GameScreen username="tester" />, store)
+    expect(message()).toBe('Welcome tester. Click your chips to place a bet.')
+    key('2')
+    expect(phase(store)).toBe(GamePhases.PreGame)
+    await act(async () => { key('Enter') }) // a first hand needs a shoe
+    expect(phase(store)).toBe(GamePhases.InitialDraw)
+    expect(store.getState().game.round.bet).toBe(50)
+})
+
+test('a chip slides from its stack to the circle, unless motion is reduced', () => {
+    const animate = jest.fn()
+    HTMLElement.prototype.animate = animate
+    try {
+        renderWithStore(<GameScreen username="tester" />, bettingStore(1000))
+        fireEvent.click(chip(50))
+        expect(animate).toHaveBeenCalledTimes(1)
+        expect(animate.mock.calls[0][0][1]).toEqual({ transform: 'translate(0, 0)' })
+        key('1') // by key: from the player's chips
+        expect(animate).toHaveBeenCalledTimes(2)
+        mockReducedMotion(true)
+        fireEvent.click(chip(10))
+        expect(animate).toHaveBeenCalledTimes(2)
+    } finally {
+        delete (HTMLElement.prototype as { animate?: unknown }).animate
+    }
+})
 
 test('betting plays the chip sound; the deal waits, then offers the moves', () => {
     const store = dealt()
@@ -59,7 +145,8 @@ test('keys are ignored while dealing, with a modifier, on repeat, while typing, 
     input.remove()
     key('Enter', {}, buttons()[0]) // the button's own click handles Enter
     key('x') // no such action
-    key('1') // bets aren't on offer mid-hand
+    key('1') // chips aren't on offer mid-hand
+    key('Backspace')
     expect(store.getState().game.round.hands[0].cards).toHaveLength(2)
     expect(phase(store)).toBe(GamePhases.FirstUserAction)
 
@@ -67,7 +154,7 @@ test('keys are ignored while dealing, with a modifier, on repeat, while typing, 
     expect(store.getState().game.round.hands[0].cards).toHaveLength(3) // 18
 })
 
-test('Stand by key, the dealer plays by itself, and Enter starts the next hand', () => {
+test('Stand by key, the dealer plays by itself, and chips with Enter deal the next hand', async () => {
     const store = dealt()
     advance(1100)
     key('s')
@@ -78,9 +165,13 @@ test('Stand by key, the dealer plays by itself, and Enter starts the next hand',
     expect(phase(store)).toBe(GamePhases.GameEnded)
     advance(1100)
     expect(message()).toBe('You lost, try again!')
-    key('Enter')
-    expect(phase(store)).toBe(GamePhases.BettinStage)
-    expect(message()).toBe('tester, make your bet')
+    key('Enter') // no chips down: nothing to deal
+    expect(phase(store)).toBe(GamePhases.GameEnded)
+    key('1')
+    expect(message()).toBe('Your bet: $10. Add chips, or deal.')
+    await act(async () => { key('Enter') })
+    expect(phase(store)).toBe(GamePhases.InitialDraw)
+    expect(store.getState().game.round.bet).toBe(10)
 })
 
 test('after a hand, B rebets the same bet with a chip sound, and the button does the same for ×2', () => {
@@ -88,7 +179,7 @@ test('after a hand, B rebets the same bet with a chip sound, and the button does
     advance(1100)
     key('r') // surrender: $10 back, 990
     expect(phase(store)).toBe(GamePhases.GameEnded)
-    expect(labels()).toEqual(['Start new hand', 'Rebet $20', 'Rebet ×2 $40'])
+    expect(labels()).toEqual(['Rebet $20', 'Rebet ×2 $40'])
     ;(playSound as jest.Mock).mockClear()
     key('b')
     expect(phase(store)).toBe(GamePhases.InitialDraw)
@@ -113,22 +204,27 @@ test('clicking a move sends it to the game', () => {
     expect(store.getState().game.credits).toBe(990)
 })
 
-test('while a new shoe is being fetched, buttons and keys do nothing', () => {
+test('while a new shoe is being fetched, chips, buttons and keys do nothing', () => {
     const store = bettingStore(1000)
     renderWithStore(<GameScreen username="tester" />, store)
+    key('1')
     act(() => { store.dispatch(requestStarted()) })
+    expect(chip(10).disabled).toBe(true)
     expect(buttons().every(b => b.disabled)).toBe(true)
     key('2')
+    key('Enter')
+    expect(onCircle()).toBe('$10')
     expect(phase(store)).toBe(GamePhases.BettinStage)
 })
 
 test('leaving the screen stops the shortcuts and the automatic steps', () => {
     const store = bettingStore(1000)
     const { unmount } = renderWithStore(<GameScreen username="tester" />, store)
-    key('2') // bet $20: the deal is due in 1.5 s
+    key('1')
+    key('Enter') // bet $10: the deal is due in 1.5 s
     unmount()
     advance(5000)
-    key('2')
+    key('1')
     expect(phase(store)).toBe(GamePhases.InitialDraw) // not dealt while away
 })
 

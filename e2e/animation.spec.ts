@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test'
-import { stackShoe, signIn, message } from './helpers'
+import { stackShoe, signIn, bet, message } from './helpers'
 
 /** Each card's position and whether it's face up (the inner card turns from 180° to 0°). */
 const cards = (page: Page) => page.$$eval('.CardComponent', els => els.map(el => {
@@ -12,8 +12,7 @@ const scoreOpacity = (page: Page) => page.$$eval('.score', els => els.map(el => 
 test('cards are dealt face down from the top of the table, then turn over; scores and moves wait for them', async ({ page }) => {
     await stackShoe(page, ['2C', '0H', '6S', '9D'])
     await signIn(page)
-    await page.getByRole('button', { name: /Start new hand/ }).click()
-    await page.getByRole('button', { name: /\$20/ }).click()
+    await bet(page, 20)
     await expect(page.locator('.CardComponent')).toHaveCount(3, { timeout: 5_000 })
 
     // Just dealt: face down, scores hidden, moves waiting, message unchanged.
@@ -39,8 +38,7 @@ test.describe('with reduced motion', () => {
     test('cards appear in place and the moves are offered at once', async ({ page }) => {
         await stackShoe(page, ['2C', '0H', '6S', '9D'])
         await signIn(page)
-        await page.getByRole('button', { name: /Start new hand/ }).click()
-        await page.getByRole('button', { name: /\$20/ }).click()
+        await bet(page, 20)
         await expect(page.locator('.CardComponent')).toHaveCount(3, { timeout: 5_000 })
         expect((await cards(page)).every(card => card.faceUp)).toBe(true)
         await expect(page.locator('.buttons--waiting')).toHaveCount(0)

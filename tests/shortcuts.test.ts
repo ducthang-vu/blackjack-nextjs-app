@@ -1,8 +1,8 @@
-import { shortcutFor, actionForKey } from '../utils/shortcuts'
+import { shortcutFor, actionForKey, chipKey, chipForKey } from '../utils/shortcuts'
 import { gameView } from '../game/view'
 import { atBetting, dealt, run } from './helpers'
 
-const actions = (state: Parameters<typeof gameView>[0]) => gameView(state, 'tester').actions
+const actions = (state: Parameters<typeof gameView>[0], staged = 0) => gameView(state, 'tester', staged).actions
 
 test('each move has its key', () => {
     expect(shortcutFor({ type: 'hit' })).toBe('H')
@@ -17,14 +17,12 @@ test('each move has its key', () => {
     expect(shortcutFor({ type: 'deal' })).toBeNull()
 })
 
-test('bets are 1–5 by size, so a key always means the same bet', () => {
-    expect([10, 20, 30, 40, 50].map(amount => shortcutFor({ type: 'bet', amount }))).toEqual(['1', '2', '3', '4', '5'])
-    expect(shortcutFor({ type: 'bet', amount: 25 })).toBeNull()
-
-    // With $25 only $10 and $20 are on offer: 2 still means $20, 3 means nothing.
-    const offered = actions(atBetting(25))
-    expect(actionForKey('2', offered)?.event).toEqual({ type: 'bet', amount: 20 })
-    expect(actionForKey('3', offered)).toBeUndefined()
+test('chips are 1–4 by value, and Enter deals the chips on the circle', () => {
+    expect([10, 50, 100, 500].map(chipKey)).toEqual(['1', '2', '3', '4'])
+    expect(['1', '2', '3', '4', '5', 'a'].map(chipForKey)).toEqual([10, 50, 100, 500, undefined, undefined])
+    expect(shortcutFor({ type: 'bet', amount: 70 })).toBe('Enter')
+    expect(actionForKey('Enter', actions(atBetting(1000), 70))?.event).toEqual({ type: 'bet', amount: 70 })
+    expect(actionForKey('Enter', actions(atBetting(1000)))).toBeUndefined() // no chips down yet
 })
 
 test('a key only picks an action that is on offer, upper or lower case', () => {

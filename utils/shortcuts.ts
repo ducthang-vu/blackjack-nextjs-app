@@ -4,12 +4,12 @@
  */
 import type { GameEvent } from '../game/engine'
 import type { GameAction } from '../game/view'
-import { BET_OPTIONS } from './betting'
+import { CHIP_VALUES } from './betting'
 
 /**
  * The key for an action, as shown on its button: H/S/D/P/R for the moves,
- * 1–5 for the bets (by bet size, so a key always means the same bet),
- * Enter for starting a hand or starting over, and B / X for Rebet / Rebet ×2.
+ * Enter for dealing or starting over, and B / X for Rebet / Rebet ×2.
+ * The chips have keys too (chipKey), and Backspace takes them back.
  */
 function shortcutFor(event: GameEvent): string | null {
     switch (event.type) {
@@ -18,10 +18,8 @@ function shortcutFor(event: GameEvent): string | null {
         case 'doubleDown': return 'D'
         case 'split': return 'P'
         case 'surrender': return 'R'
-        case 'bet': {
-            const index = BET_OPTIONS.indexOf(event.amount)
-            return index >= 0 && index < 9 ? String(index + 1) : null
-        }
+        case 'bet':
+            return 'Enter'
         case 'startHand':
             return event.rebet === 2 ? 'X' : event.rebet === 1 ? 'B' : 'Enter'
         case 'newGame':
@@ -37,4 +35,10 @@ function actionForKey(key: string, actions: GameAction[]): GameAction | undefine
     return actions.find(action => shortcutFor(action.event) === pressed)
 }
 
-export { shortcutFor, actionForKey }
+/** The key for a chip: 1 for the smallest, 2 for the next, and so on. */
+const chipKey = (value: number): string => String(CHIP_VALUES.indexOf(value) + 1)
+
+/** The chip a key press means, if any. */
+const chipForKey = (key: string): number | undefined => CHIP_VALUES.find(value => chipKey(value) === key)
+
+export { shortcutFor, actionForKey, chipKey, chipForKey }

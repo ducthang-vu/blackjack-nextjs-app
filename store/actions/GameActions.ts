@@ -6,6 +6,8 @@ import type { AppDispatch, RootState } from '../store'
 import type { card as cardInterface } from '../../utils/interfaces'
 import { newDeckDraw } from '../../services/deckService'
 import { GameEvent, Rebet, SHOE_DECKS, SHOE_SIZE, canStartHand, needsNewShoe, automaticEvent, rebetAmount } from '../../game/engine'
+import { GamePhases } from '../../game/phases'
+import { isValidBet } from '../../utils/betting'
 import { gameEvent, requestStarted, requestFinished } from '../slices/gameSlice'
 
 type Thunk<R = void> = (dispatch: AppDispatch, getState: () => RootState) => R
@@ -21,23 +23,40 @@ const fetchShoe = async (): Promise<cardInterface[]> => {
 
 /**
  * Starts a hand, fetching a new shoe first when the current one is low.
- * With `rebet`, the last bet (or twice it) is placed at once.
+ * With `rebet`, the last bet (or twice it) is placed at once; with `bet`, that amount is.
  */
-const startHand = (rebet?: Rebet): Thunk<Promise<void>> => async (dispatch, getState) => {
+const beginHand = (options: { rebet?: Rebet, bet?: number }): Thunk<Promise<void>> => async (dispatch, getState) => {
     const { game } = getState()
     if (game.pending || !canStartHand(game)) return
-    if (rebet && rebetAmount(game, rebet) === null) return
+    if (options.rebet && rebetAmount(game, options.rebet) === null) return
+    if (options.bet !== undefined && !isValidBet(game.credits, options.bet)) return
     if (!needsNewShoe(game)) {
-        dispatch(gameEvent({ type: 'startHand', rebet }))
+        dispatch(gameEvent({ type: 'startHand', ...options }))
         return
     }
     dispatch(requestStarted())
     try {
         const shoe = await fetchShoe()
-        dispatch(gameEvent({ type: 'startHand', shoe, rebet }))
+        dispatch(gameEvent({ type: 'startHand', shoe, ...options }))
     } finally {
         dispatch(requestFinished())
     }
+}
+
+/** Starts a hand; with `rebet`, the last bet (or twice it) is placed at once. */
+const startHand = (rebet?: Rebet): Thunk<Promise<void>> => beginHand(rebet ? { rebet } : {})
+
+/**
+ * Places a bet of `amount` (the chips the player put down) and so deals the hand:
+ * while betting, at once; between hands, starting the hand first.
+ */
+const placeBet = (amount: number): Thunk<Promise<void>> => async (dispatch, getState) => {
+    const { game } = getState()
+    if (game.round.phase === GamePhases.BettinStage) {
+        dispatch(play({ type: 'bet', amount }))
+        return
+    }
+    await dispatch(beginHand({ bet: amount }))
 }
 
 /** A player action; the state machine ignores it if it isn't allowed now. */
@@ -52,4 +71,4 @@ const autoAdvance = (): Thunk => (dispatch, getState) => {
     if (event) dispatch(gameEvent(event))
 }
 
-export { startHand, play, autoAdvance }
+export { startHand, placeBet, play, autoAdvance }

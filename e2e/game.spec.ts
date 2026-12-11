@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { stackShoe, blockOutsideRequests, collectErrors, signIn, betAndDeal, message, credit, yourCards, dealerCards } from './helpers'
+import { stackShoe, blockOutsideRequests, collectErrors, signIn, chip, bet, betAndDeal, message, credit, yourCards, dealerCards } from './helpers'
 
 // Shoes are written as: deal burn, your card, dealer's card, your card, then the next cards.
 
@@ -35,8 +35,7 @@ test.describe('playing hands', () => {
     test('a blackjack pays 3 to 2', async ({ page }) => {
         await stackShoe(page, ['2C', 'AH', '7D', 'KS']) // you A+K, dealer 7
         await signIn(page)
-        await page.getByRole('button', { name: /Start new hand/ }).click()
-        await page.getByRole('button', { name: /\$20/ }).click()
+        await bet(page, 20)
         await expect(message(page)).toHaveText('You have been awarded $50, congratulations!', { timeout: 10_000 })
         await expect(page.locator('.score').nth(1)).toHaveText('Blackjack')
         await expect(credit(page)).toHaveText('$1,030')
@@ -91,8 +90,7 @@ test.describe('playing hands', () => {
                 await expect(message(page)).toHaveText('You lost, try again!')
             }
             await expect(credit(page)).toHaveText('$0')
-            await page.getByRole('button', { name: /Start new hand/ }).click()
-            await expect(message(page)).toHaveText("You don't have enough credit for the minimum bet of $10.")
+            await expect(chip(page, 10)).toBeDisabled() // no chips left
             await page.getByRole('button', { name: /Start over with \$1000/ }).click()
             await expect(credit(page)).toHaveText('$1,000')
         })

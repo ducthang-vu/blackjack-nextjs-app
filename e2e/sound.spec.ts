@@ -32,8 +32,8 @@ test('turned on, bets clink and cards slide and flip; the choice survives a relo
     await page.getByRole('button', { name: 'Sound off' }).click()
     await expect(page.getByRole('button', { name: 'Sound on' })).toHaveAttribute('aria-pressed', 'true')
     await betAndDeal(page, 20)
-    // A bet: two chip tones. Three cards: a slide and a flip each.
-    expect(await audio(page)).toEqual({ contexts: 1, noises: 6, tones: 2 })
+    // Two $10 chips: two tones each. Three cards: a slide and a flip each.
+    expect(await audio(page)).toEqual({ contexts: 1, noises: 6, tones: 4 })
     await page.reload()
     await expect(page.getByRole('button', { name: 'Sound on' })).toHaveAttribute('aria-pressed', 'true')
 })

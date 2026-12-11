@@ -4,8 +4,8 @@
  * the engine (`canTransition`), so the rules aren't repeated here.
  */
 import { GamePhases } from './phases'
-import { GameState, GameEvent, PlayerHand, Rebet, canTransition, canStartHand, isSplit, activeHand, rebetAmount } from './engine'
-import { BET_OPTIONS, STARTING_CREDITS } from '../utils/betting'
+import { GameState, GameEvent, PlayerHand, Rebet, canTransition, canStartHand, canPlaceBets, isSplit, activeHand, rebetAmount } from './engine'
+import { MIN_BET, STARTING_CREDITS } from '../utils/betting'
 import { scoreLabel } from '../utils/functions'
 import { Move, recommendedMove } from './strategy'
 
@@ -18,8 +18,10 @@ interface GameAction {
 interface GameView {
     message: string,
     actions: GameAction[],
-    /** The credits on the table, or null when there's no hand in play. */
+    /** The credits on the table (the chips put down, then the hand's stakes), or null when there are none. */
     pot: number | null,
+    /** Whether the player can put chips down now. */
+    betting: boolean,
     /** The basic-strategy move for the hand being played; null when it isn't the player's turn. */
     hint: Move | null,
 }
@@ -27,16 +29,15 @@ interface GameView {
 const { PreGame, BettinStage, InitialDraw, FirstUserAction, UserAction,
         BankerAction, Endgame, GameEnded } = GamePhases
 
-/** Every action the game can offer, in the order buttons are shown. */
+/** Every move the game can offer during a hand, in the order buttons are shown. */
 const CANDIDATES: GameAction[] = [
-    ...BET_OPTIONS.map(amount => ({ label: `$${amount}`, event: { type: 'bet', amount } as GameEvent })),
     { label: 'Hit', event: { type: 'hit' } },
     { label: 'Stand', event: { type: 'stand' } },
     { label: 'Double Down', event: { type: 'doubleDown' } },
     { label: 'Split', event: { type: 'split' } },
     { label: 'Surrender', event: { type: 'surrender' } },
 ]
-const START_HAND: GameAction = { label: 'Start new hand', event: { type: 'startHand' } }
+const deal = (amount: number): GameAction => ({ label: `Deal $${amount}`, event: { type: 'bet', amount } })
 const START_OVER: GameAction = { label: `Start over with $${STARTING_CREDITS}`, event: { type: 'newGame', credits: STARTING_CREDITS } }
 
 /** After a hand: the same bet again, or twice it, in one click (when affordable). */
@@ -46,13 +47,17 @@ const rebets = (state: GameState): GameAction[] => ([1, 2] as Rebet[]).flatMap(r
     return [{ label: rebet === 1 ? `Rebet $${amount}` : `Rebet ×2 $${amount}`, event: { type: 'startHand', rebet } as GameEvent }]
 })
 
-function availableActions(state: GameState): GameAction[] {
-    // Starting a hand may need a new shoe first (fetched by the store), so ask the engine directly.
-    if (canStartHand(state)) return [START_HAND, ...rebets(state)]
-    const actions = CANDIDATES.filter(action => canTransition(state, action.event))
-    // Betting with no bet affordable: offer a fresh start instead of a dead end.
-    if (state.round.phase === BettinStage && !actions.length) return [START_OVER]
-    return actions
+/**
+ * Between hands the player bets with chips: once some are down, Deal; before
+ * that, the last bet again. With too little credit for a bet: a fresh start.
+ */
+function availableActions(state: GameState, staged: number): GameAction[] {
+    if (canPlaceBets(state)) {
+        if (staged > 0) return [deal(staged)]
+        return canStartHand(state) ? rebets(state) : []
+    }
+    if (canStartHand(state) || state.round.phase === BettinStage) return [START_OVER]
+    return CANDIDATES.filter(action => canTransition(state, action.event))
 }
 
 const OUTCOME: Record<string, string> = { player: 'wins', tie: 'pushes', banker: 'loses' }
@@ -94,14 +99,14 @@ function moveMessage(state: GameState, prompt: string): string {
     return `Hand ${round.active + 1} of ${round.hands.length}: your score is ${score}. ${prompt}`
 }
 
-function message(state: GameState, username: string, actions: GameAction[]): string {
+const NO_CREDIT = `You don't have enough credit for the minimum bet of $${MIN_BET}.`
+
+function message(state: GameState, username: string, staged: number): string {
     const round = state.round
+    if (staged > 0 && canPlaceBets(state)) return `Your bet: $${staged}. Add chips, or deal.`
     switch (round.phase) {
-        case PreGame: return `Welcome ${username}. Please, start a new hand!`
-        case BettinStage:
-            return actions[0] === START_OVER
-                ? `You don't have enough credit for the minimum bet of $${BET_OPTIONS[0]}.`
-                : `${username}, make your bet`
+        case PreGame: return canPlaceBets(state) ? `Welcome ${username}. Click your chips to place a bet.` : NO_CREDIT
+        case BettinStage: return canPlaceBets(state) ? `${username}, make your bet` : NO_CREDIT
         case InitialDraw: return `You have posted $${round.bet}.`
         case FirstUserAction: return moveMessage(state, 'Make your move!')
         case UserAction: return moveMessage(state, 'Make your move: hit or stand?')
@@ -115,13 +120,15 @@ function message(state: GameState, username: string, actions: GameAction[]): str
 const potOf = (state: GameState): number =>
     state.round.hands.length ? state.round.hands.reduce((sum, hand) => sum + hand.stake, 0) : state.round.bet!
 
-function gameView(state: GameState, username: string): GameView {
-    const actions = availableActions(state)
+/** The view of `state`, with `staged` credits in chips put down for the next bet. */
+function gameView(state: GameState, username: string, staged = 0): GameView {
+    const betting = canPlaceBets(state)
     const handInPlay = ![PreGame, BettinStage, GameEnded].includes(state.round.phase)
     return {
-        message: message(state, username, actions),
-        actions,
-        pot: handInPlay ? potOf(state) : null,
+        message: message(state, username, staged),
+        actions: availableActions(state, staged),
+        pot: handInPlay ? potOf(state) : betting && staged > 0 ? staged : null,
+        betting,
         hint: recommendedMove(state),
     }
 }

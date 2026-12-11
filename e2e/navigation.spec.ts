@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test'
-import { stackShoe, signIn, betAndDeal, message, credit, yourCards } from './helpers'
+import { stackShoe, signIn, bet, betAndDeal, message, credit, yourCards } from './helpers'
 
 const goTo = async (page: Page, name: 'Rules' | 'Info' | 'Play') => {
     await page.getByRole('link', { name, exact: true }).click()
@@ -28,8 +28,7 @@ test('going to Rules and back shows the same result and pays nothing extra', asy
 test('the game pauses while away and resumes once on return', async ({ page }) => {
     await stackShoe(page, ['2C', '0H', '6S', '9D'])
     await signIn(page)
-    await page.getByRole('button', { name: /Start new hand/ }).click()
-    await page.getByRole('button', { name: /\$20/ }).click() // the deal is due in 1.5 s
+    await bet(page, 20) // the deal is due in 1.5 s
     await goTo(page, 'Info')
     await page.waitForTimeout(3_000)
     await goTo(page, 'Play')
