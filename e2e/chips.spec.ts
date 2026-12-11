@@ -71,3 +71,46 @@ test('your chip stacks stand on a common baseline, whatever their height', async
     expect(bottoms).toHaveLength(4)
     expect(new Set(bottoms).size).toBe(1)
 })
+
+test('your moves sit on the table next to your chips, in front of your cards', async ({ page, isMobile }) => {
+    // A pair of fives: all five moves at once (Hit, Stand, Double Down, Split, Surrender).
+    await stackShoe(page, ['2C', '5H', '6D', '5S'])
+    await signIn(page)
+    const table = page.locator('.GameBoardComponent')
+    const rack = page.getByRole('group', { name: 'Your chips' })
+    const moves = page.getByRole('group', { name: 'Your moves' })
+
+    await chip(page, 10).click()
+    const deal = moves.getByRole('button', { name: /Deal \$10/ })
+    await expect(deal).toBeVisible()
+
+    await deal.click()
+    await movesReady(page)
+    await expect(moves.getByRole('button', { name: /Hit/ })).toBeVisible()
+
+    const [t, r, m, you] = await Promise.all([table, rack, moves, page.getByRole('list', { name: 'Your cards' })].map(l => l.boundingBox()))
+    // Inside the table, below your cards.
+    for (const box of [r!, m!]) {
+        expect(box.x).toBeGreaterThanOrEqual(t!.x)
+        expect(box.x + box.width).toBeLessThanOrEqual(t!.x + t!.width + 1)
+        expect(box.y + box.height).toBeLessThanOrEqual(t!.y + t!.height)
+        expect(box.y).toBeGreaterThan(you!.y)
+    }
+    if (isMobile) {
+        // A row of their own just under the chips.
+        expect(m!.y).toBeGreaterThanOrEqual(r!.y + r!.height)
+        expect(m!.y - (r!.y + r!.height)).toBeLessThan(40)
+    } else {
+        // Beside the chips, on the same row.
+        expect(m!.x).toBeGreaterThanOrEqual(r!.x + r!.width)
+        expect(m!.y).toBeLessThan(r!.y + r!.height)
+        expect(m!.y + m!.height).toBeGreaterThan(r!.y)
+    }
+    // Every move fits on screen, its label not cut off.
+    for (const button of await moves.getByRole('button').all()) {
+        const b = (await button.boundingBox())!
+        expect(b.x).toBeGreaterThanOrEqual(0)
+        expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+        expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+})

@@ -1,21 +1,12 @@
 import React from 'react'
 
-interface ActionButton {
-    label: string,
-    onClick: () => void,
-    /** Keyboard shortcut shown on the button, e.g. "H" or "Enter". */
-    shortcut?: string | null,
-}
-
 interface ActionBarProps {
     username: string,
     credits: number,
     /** The bet on the table, or null between hands. */
     pot: number | null,
     message: string,
-    buttons: ActionButton[],
-    disabled: boolean,
-    /** While cards are still being dealt: buttons keep their place but are hidden and can't be used. */
+    /** While cards are still being dealt: the hint waits for them. */
     waiting?: boolean,
     /** The suggested move, once asked for; null while it isn't shown. */
     hint?: string | null,
@@ -26,9 +17,9 @@ interface ActionBarProps {
 const money = (amount: number): string =>
     `$${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 
-/** The player's side of the game: who's playing, their money, the message and the available moves. */
-const ActionBar = ({ username, credits, pot, message, buttons, disabled, waiting = false, hint = null, onHint }: ActionBarProps): React.JSX.Element => (
-    <section className="panel action-bar" aria-label="Your moves">
+/** The player's side of the game: who's playing, their money, the message and the hint. */
+const ActionBar = ({ username, credits, pot, message, waiting = false, hint = null, onHint }: ActionBarProps): React.JSX.Element => (
+    <section className="panel action-bar" aria-label="Game status">
         <dl className="stats">
             <div className="stat">
                 <dt>Player</dt>
@@ -52,23 +43,6 @@ const ActionBar = ({ username, credits, pot, message, buttons, disabled, waiting
             }
         </div>
         {hint && !waiting && <p className="hint" role="status">Basic strategy: <strong>{hint}</strong></p>}
-        {buttons.length > 0 &&
-            <div className={`buttons${waiting ? ' buttons--waiting' : ''}`} aria-hidden={waiting || undefined}>
-                {buttons.map(({ label, onClick, shortcut }) =>
-                    <button
-                        key={label}
-                        type="button"
-                        className={`btn${buttons.length === 1 ? ' btn-primary' : ''}`}
-                        onClick={onClick}
-                        disabled={disabled || waiting}
-                        aria-keyshortcuts={shortcut ?? undefined}
-                    >
-                        {label}
-                        {shortcut && <kbd className="key" aria-hidden="true">{shortcut === 'Enter' ? '↵' : shortcut}</kbd>}
-                    </button>
-                )}
-            </div>
-        }
         <style jsx>{`
             .action-bar {
                 padding: var(--space-4);
@@ -134,16 +108,6 @@ const ActionBar = ({ username, credits, pot, message, buttons, disabled, waiting
                 color: var(--text);
             }
 
-            .buttons {
-                display: flex;
-                flex-wrap: wrap;
-                gap: var(--space-2);
-            }
-
-            .buttons--waiting {
-                visibility: hidden;
-            }
-
             /* Key hints only where there's a keyboard and a precise pointer. */
             .key {
                 display: none;
@@ -164,12 +128,8 @@ const ActionBar = ({ username, credits, pot, message, buttons, disabled, waiting
                 }
             }
 
-            /* On a phone the bar stays at the bottom of the screen, next to the cards. */
             @media (max-width: 640px) {
                 .action-bar {
-                    position: sticky;
-                    bottom: var(--space-2);
-                    z-index: 1;
                     padding: var(--space-3);
                     gap: var(--space-2);
                 }
@@ -180,11 +140,6 @@ const ActionBar = ({ username, credits, pot, message, buttons, disabled, waiting
 
                 .stats {
                     gap: var(--space-4);
-                }
-
-                .buttons {
-                    display: grid;
-                    grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
                 }
             }
         `}</style>
